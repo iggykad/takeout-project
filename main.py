@@ -1,101 +1,72 @@
 import psycopg2
 import tkinter as tk
-from tkinter import ttk as ttk
-import tkinter.font as tkFont
-from order_states import allowed, can_move
+from tkinter import ttk
+from order_states import allowed
 from tkinter import messagebox
 import config
 
 ANIMATION_STEP = 30
 
-def get_menu_items():
-    try:
-        connection = psycopg2.connect(
+class RestaurantDatabase:
+    def __init__(self):
+        self.connection = psycopg2.connect(
         dbname=config.DB_NAME,
         user=config.DB_USER,
         password=config.DB_PASSWORD,
         host=config.DB_HOST,
-        port=config.DB_PORT)
+        port=config.DB_PORT            
+        )
 
-        cursor = connection.cursor()
-        cursor.execute("SELECT * FROM menu_items")
-        results = cursor.fetchall()
-        print("Database dialogue successful")
+    def close(self):
+        self.connection.close()
 
-        return(results)
+    def fetch_all(self, sql, params=None):
+        try:
+            with self.connection.cursor() as cursor:
+                cursor.execute(sql, params)
+                rows = cursor.fetchall()
+            self.connection.commit()
+            return rows
+        except Exception:
+            self.connection.rollback()
+            raise
 
-    except Exception as e:
-        print(f"ERROR: {e}")
+    def fetch_one(self, sql, params=None):
+        try:
+            with self.connection.cursor() as cursor:
+                cursor.execute(sql, params)
+                row = cursor.fetchone()
+            self.connection.commit()
+            return row
+        except Exception:
+            self.connection.rollback()
+            raise
+
+    def execute(self, sql, params=None):
+        try:
+            with self.connection.cursor() as cursor:
+                cursor.execute(sql, params)
+            self.connection.commit()
+        except Exception:
+            self.connection.rollback()
+            raise
+
+
+def get_menu_items():
+    return db.fetch_all("SELECT * FROM menu_items")
 
 
 def get_customers():
-    try:
-        connection = psycopg2.connect(
-        dbname=config.DB_NAME,
-        user=config.DB_USER,
-        password=config.DB_PASSWORD,
-        host=config.DB_HOST,
-        port=config.DB_PORT)
-
-        cursor = connection.cursor()
-        cursor.execute("SELECT * FROM customers")
-        results = cursor.fetchall()
-        print("Database dialogue successful")
-
-        return(results)
-
-    except Exception as e:
-        print(f"ERROR: {e}")
+    return db.fetch_all("SELECT * FROM customers")
 
 def find_customer(tel_no):
-    try:
-        connection = psycopg2.connect(
-        dbname=config.DB_NAME,
-        user=config.DB_USER,
-        password=config.DB_PASSWORD,
-        host=config.DB_HOST,
-        port=config.DB_PORT)
-
-        cursor = connection.cursor()
-        cursor.execute("SELECT customer_id, customer_name FROM customers WHERE tel_no = %s", (tel_no,))
-        results = cursor.fetchone()
-        print("Database dialogue successful")
-
-        return(results)
-
-    except Exception as e:
-        print(f"ERROR: {e}")
+    return db.fetch_one("SELECT customer_id, customer_name FROM customers WHERE tel_no = %s", (tel_no,))
 
 def get_orders():
-    try:
-        connection = psycopg2.connect(
-        dbname=config.DB_NAME,
-        user=config.DB_USER,
-        password=config.DB_PASSWORD,
-        host=config.DB_HOST,
-        port=config.DB_PORT)
-
-        cursor = connection.cursor()
-        cursor.execute("SELECT * FROM orders ORDER BY order_id")
-        results = cursor.fetchall()
-        print("Database dialogue successful")
-
-        return(results)
-
-    except Exception as e:
-        print(f"ERROR: {e}")
+    return db.fetch_all("SELECT * FROM orders ORDER BY order_id")
 
 def get_active_orders():
-    try:
-        connection = psycopg2.connect(
-        dbname=config.DB_NAME,
-        user=config.DB_USER,
-        password=config.DB_PASSWORD,
-        host=config.DB_HOST,
-        port=config.DB_PORT)
-
-        cursor = connection.cursor()
-        cursor.execute(
+    return db.fetch_all(
             """SELECT orders.*, totals.total, customers.customer_name
             FROM orders
             LEFT JOIN (
@@ -108,25 +79,10 @@ def get_active_orders():
             WHERE orders.status NOT IN ('delivered', 'picked_up')
             ORDER BY orders.order_id
             """)
-        results = cursor.fetchall()
-        print("Database dialogue successful")
 
-        return(results)
-
-    except Exception as e:
-        print(f"ERROR: {e}")
 
 def get_completed_orders():
-    try:
-        connection = psycopg2.connect(
-        dbname=config.DB_NAME,
-        user=config.DB_USER,
-        password=config.DB_PASSWORD,
-        host=config.DB_HOST,
-        port=config.DB_PORT)
-
-        cursor = connection.cursor()
-        cursor.execute(
+    return db.fetch_all(
                     """SELECT orders.*, totals.total
                     FROM orders
                     LEFT JOIN (
@@ -138,72 +94,19 @@ def get_completed_orders():
                     WHERE orders.status IN ('delivered', 'picked_up')
                     ORDER BY orders.order_id
                     """)
-        results = cursor.fetchall()
-        print("Database dialogue successful")
-
-        return(results)
-
-    except Exception as e:
-        print(f"ERROR: {e}")
 
 def insert_order(customer_id, is_delivery):
-    try:
-        connection = psycopg2.connect(
-            dbname=config.DB_NAME,
-            user=config.DB_USER,
-            password=config.DB_PASSWORD,
-            host=config.DB_HOST,
-            port=config.DB_PORT)
-
-        cursor = connection.cursor()
-        cursor.execute(
-            """INSERT INTO orders (order_id, customer_id, order_date, is_delivery)
-            VALUES ((SELECT MAX(order_id) + 1 FROM orders), %s, CURRENT_DATE, %s) RETURNING order_id""",
-            (customer_id, is_delivery))
-        new_id = cursor.fetchone()[0]
-        connection.commit()
-        return new_id
-
-    except Exception as e:
-        print(f"ERROR: {e}")
+    row = db.fetch_one(
+        """INSERT INTO orders (order_id, customer_id, order_date, is_delivery)
+        VALUES ((SELECT MAX(order_id) + 1 FROM orders), %s, CURRENT_DATE, %s) RETURNING order_id""",
+        (customer_id, is_delivery))
+    return row[0]
 
 def item_save(order_id, item_id, quantity):
-    try:
-        connection = psycopg2.connect(
-            dbname=config.DB_NAME,
-            user=config.DB_USER,
-            password=config.DB_PASSWORD,
-            host=config.DB_HOST,
-            port=config.DB_PORT)
-
-        cursor = connection.cursor()
-        cursor.execute(
-            """INSERT INTO order_items (order_id, item_id, quantity) VALUES (%s, %s, %s)""",
-            (order_id, item_id, quantity))
-
-        connection.commit()
-
-    except Exception as e:
-        print(f"ERROR: {e}")
-
-
-
+    db.execute("INSERT INTO order_items (order_id, item_id, quantity) VALUES (%s, %s, %s)", (order_id, item_id, quantity))
 
 def update_order_status(order_id, new_status):
-    try:
-        connection = psycopg2.connect(
-        dbname=config.DB_NAME,
-        user=config.DB_USER,
-        password=config.DB_PASSWORD,
-        host=config.DB_HOST,
-        port=config.DB_PORT)
-        
-        cursor = connection.cursor()
-        cursor.execute("UPDATE orders SET status = %s WHERE order_id = %s", (new_status, order_id))
-        connection.commit()
-
-    except Exception as e:
-        print(f"ERROR: {e}")
+    db.execute("UPDATE orders SET status = %s WHERE order_id = %s", (new_status, order_id))
 
 
 
@@ -287,13 +190,15 @@ def add_button_hover(button):
     button.bind("<Enter>", lambda event: button.config(bg=ACCENT_COLOUR))
     button.bind("<Leave>", lambda event: button.config(bg=HOVER_COLOUR))
 
-def look_up_customer(phone_box, result_label):
+def look_up_customer(phone_box, result_label, found_customer):
     tel_no = phone_box.get()
     found = find_customer(tel_no)
     if found:
         result_label.config(text=found[1])
+        found_customer["id"] = found[0]
     else:
         result_label.config(text="New customer")
+        found_customer.clear()
 
 def open_new_order_form():
 
@@ -310,7 +215,7 @@ def open_new_order_form():
     phone_box.pack(pady=5)
 
     find_button = tk.Button(form, text="Find",
-      command=lambda: look_up_customer(phone_box, result_label),
+      command=lambda: look_up_customer(phone_box, result_label, found_customer),
       bg=HOVER_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY, relief="flat",
       cursor="hand2", activebackground=HOVER_COLOUR)
     find_button.pack(pady=5, anchor="w")
@@ -318,12 +223,6 @@ def open_new_order_form():
 
     result_label = tk.Label(form, text="", bg=BG_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY)
     result_label.pack()
-
-    customers = get_customers()
-    names = [row[1] for row in customers]
-    picker = ttk.Combobox(form, values=names, state="readonly")
-    tk.Label(form, text="CUSTOMER", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=(10, 0), anchor="w")
-    picker.pack(pady=10, anchor="w")
 
     delivery_choice = tk.BooleanVar(value=True)
     tk.Label(form, text="TYPE", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=(10, 0), anchor="w")
@@ -341,20 +240,20 @@ def open_new_order_form():
     quantity_box.pack(pady=5, anchor="w")
 
     create_button = tk.Button(form, text="Create order",
-          command=lambda: create_order(picker, customers, delivery_choice, form, dish_picker, quantity_box, menu),
+          command=lambda: create_order(delivery_choice, form, dish_picker, quantity_box, menu, found_customer),
           bg=HOVER_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY, relief="flat",
           cursor="hand2", activebackground=HOVER_COLOUR)
     create_button.pack(pady=10, anchor="w")
     add_button_hover(create_button)
 
-def create_order(picker, customers, delivery_choice, form, dish_picker, quantity_box, menu):
+def create_order(delivery_choice, form, dish_picker, quantity_box, menu, found_customer):
 
-    position = picker.current()
-
-    if position == -1:
+    if not found_customer:
+        messagebox.showwarning("No customer", "Find a customer by phone number first.")
         return
-    
-    customer_id = customers[position][0]
+
+    customer_id = found_customer["id"]
+
     new_id = insert_order(customer_id, delivery_choice.get())
 
     dish_position = dish_picker.current()
@@ -450,6 +349,7 @@ FONT_HEADING = ("Consolas", 20, "bold")
 TEXT_COLOUR = "#D8D8C0"
 ACCENT_COLOUR = "#C8A24A"
 COLUMN_WIDTHS = [8, 22, 14, 12, 18, 10]
+db = RestaurantDatabase()
 
 style = ttk.Style()
 style.theme_use("default") #REQUIRED FOR COLOUR CUSTOMISATION
@@ -499,7 +399,7 @@ menu_scrollable_frame.bind("<Configure>", lambda e: menu_canvas.configure(
 ))
 
 menu_scrollbar.pack(side="right", fill="y")
-menu_canvas.pack(side="left", fill="both", expand="True")
+menu_canvas.pack(side="left", fill="both", expand = True)
 
 
 customers_canvas = tk.Canvas(customers_tab)
@@ -515,7 +415,7 @@ customers_scrollable_frame.bind("<Configure>", lambda e: customers_canvas.config
 ))
 
 customers_scrollbar.pack(side="right", fill="y")
-customers_canvas.pack(side="left", fill="both", expand="True")
+customers_canvas.pack(side="left", fill="both", expand = True)
 
 
 orders_canvas = tk.Canvas(orders_tab)
@@ -545,7 +445,7 @@ orders_scrollable_frame.bind("<Configure>", lambda e: orders_canvas.configure(
 
 
 orders_scrollbar.pack(side="right", fill="y")
-orders_canvas.pack(side="left", fill="both", expand="True")
+orders_canvas.pack(side="left", fill="both", expand = True)
 
 ##########################################################################################
 
@@ -562,7 +462,7 @@ completed_scrollable_frame.bind("<Configure>", lambda e: completed_canvas.config
 ))
 
 completed_scrollbar.pack(side="right", fill="y")
-completed_canvas.pack(side="left", fill="both", expand="True")
+completed_canvas.pack(side="left", fill="both", expand = True)
 
 ####################################################################
 
