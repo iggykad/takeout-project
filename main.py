@@ -1,6 +1,6 @@
 import psycopg2
 import tkinter as tk
-from tkinter import ttk as Ttk
+from tkinter import ttk as ttk
 import tkinter.font as tkFont
 from order_states import allowed, can_move
 from tkinter import messagebox
@@ -47,6 +47,24 @@ def get_customers():
     except Exception as e:
         print(f"ERROR: {e}")
 
+def find_customer(tel_no):
+    try:
+        connection = psycopg2.connect(
+        dbname=config.DB_NAME,
+        user=config.DB_USER,
+        password=config.DB_PASSWORD,
+        host=config.DB_HOST,
+        port=config.DB_PORT)
+
+        cursor = connection.cursor()
+        cursor.execute("SELECT customer_id, customer_name FROM customers WHERE tel_no = %s", (tel_no,))
+        results = cursor.fetchone()
+        print("Database dialogue successful")
+
+        return(results)
+
+    except Exception as e:
+        print(f"ERROR: {e}")
 
 def get_orders():
     try:
@@ -269,39 +287,64 @@ def add_button_hover(button):
     button.bind("<Enter>", lambda event: button.config(bg=ACCENT_COLOUR))
     button.bind("<Leave>", lambda event: button.config(bg=HOVER_COLOUR))
 
+def look_up_customer(phone_box, result_label):
+    tel_no = phone_box.get()
+    found = find_customer(tel_no)
+    if found:
+        result_label.config(text=found[1])
+    else:
+        result_label.config(text="New customer")
+
 def open_new_order_form():
+
+    found_customer = {}
+    
     form = tk.Toplevel(window)
     form.title("New order")
     form.config(bg=BG_COLOUR)
     form.geometry("400x400")
     tk.Label(form, text="NEW ORDER", bg=BG_COLOUR, fg=TEXT_COLOUR, font=FONT_HEADING).pack(pady=(15, 5))
 
+    tk.Label(form, text="TEL. NO", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=(10, 0), anchor="w")
+    phone_box = tk.Entry(form, font=FONT_BODY, bg=ROW_COLOUR, fg=TEXT_COLOUR, insertbackground=TEXT_COLOUR, relief="flat")
+    phone_box.pack(pady=5)
+
+    find_button = tk.Button(form, text="Find",
+      command=lambda: look_up_customer(phone_box, result_label),
+      bg=HOVER_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY, relief="flat",
+      cursor="hand2", activebackground=HOVER_COLOUR)
+    find_button.pack(pady=5, anchor="w")
+    add_button_hover(find_button)
+
+    result_label = tk.Label(form, text="", bg=BG_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY)
+    result_label.pack()
+
     customers = get_customers()
     names = [row[1] for row in customers]
-    picker = Ttk.Combobox(form, values=names, state="readonly")
-    tk.Label(form, text="CUSTOMER", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=(10, 0))
-    picker.pack(pady=10)
+    picker = ttk.Combobox(form, values=names, state="readonly")
+    tk.Label(form, text="CUSTOMER", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=(10, 0), anchor="w")
+    picker.pack(pady=10, anchor="w")
 
     delivery_choice = tk.BooleanVar(value=True)
-    tk.Label(form, text="TYPE", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=(10, 0))
-    tk.Radiobutton(form, text="Delivery", variable=delivery_choice, value=True, bg=BG_COLOUR, fg=TEXT_COLOUR, selectcolor=ROW_COLOUR, font=FONT_BODY).pack()
-    tk.Radiobutton(form, text="Pickup", variable=delivery_choice, value=False, bg=BG_COLOUR, fg=TEXT_COLOUR, selectcolor=ROW_COLOUR, font=FONT_BODY).pack()
+    tk.Label(form, text="TYPE", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=(10, 0), anchor="w")
+    tk.Radiobutton(form, text="Delivery", variable=delivery_choice, value=True, bg=BG_COLOUR, fg=TEXT_COLOUR, selectcolor=ROW_COLOUR, font=FONT_BODY).pack(anchor="w")
+    tk.Radiobutton(form, text="Pickup", variable=delivery_choice, value=False, bg=BG_COLOUR, fg=TEXT_COLOUR, selectcolor=ROW_COLOUR, font=FONT_BODY).pack(anchor="w")
 
     menu = get_menu_items()
     dish_names = [row[1] for row in menu]
-    tk.Label(form, text="DISH", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=(10, 0))
-    dish_picker = Ttk.Combobox(form, values=dish_names, state="readonly")
-    dish_picker.pack(pady=5)
+    tk.Label(form, text="DISH", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=(10, 0), anchor="w")
+    dish_picker = ttk.Combobox(form, values=dish_names, state="readonly")
+    dish_picker.pack(pady=5, anchor="w")
 
-    tk.Label(form, text="QUANTITY", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=(10, 0))
+    tk.Label(form, text="QUANTITY", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=(10, 0), anchor="w")
     quantity_box = tk.Spinbox(form, from_=1, to=10, width=5)
-    quantity_box.pack(pady=5)
+    quantity_box.pack(pady=5, anchor="w")
 
     create_button = tk.Button(form, text="Create order",
           command=lambda: create_order(picker, customers, delivery_choice, form, dish_picker, quantity_box, menu),
           bg=HOVER_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY, relief="flat",
           cursor="hand2", activebackground=HOVER_COLOUR)
-    create_button.pack(pady=10)
+    create_button.pack(pady=10, anchor="w")
     add_button_hover(create_button)
 
 def create_order(picker, customers, delivery_choice, form, dish_picker, quantity_box, menu):
@@ -408,7 +451,7 @@ TEXT_COLOUR = "#D8D8C0"
 ACCENT_COLOUR = "#C8A24A"
 COLUMN_WIDTHS = [8, 22, 14, 12, 18, 10]
 
-style = Ttk.Style()
+style = ttk.Style()
 style.theme_use("default") #REQUIRED FOR COLOUR CUSTOMISATION
 style.configure("TNotebook.Tab",
                 background= ROW_COLOUR,
@@ -423,8 +466,8 @@ style.map("TNotebook.Tab",
 title = tk.Label(text="Restaurant Manager ALPHA", font=FONT_HEADING, bg=BG_COLOUR, fg=TEXT_COLOUR)
 title.pack()
 
-tabs = Ttk.Notebook(window)
-tabs.pack(fill="both", expand="True")
+tabs = ttk.Notebook(window)
+tabs.pack(fill="both", expand=True)
 
 ####################################################################
 
