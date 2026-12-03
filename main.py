@@ -118,6 +118,16 @@ def update_order_status(order_id, new_status):
 
 ####################################################################
 
+def close_app():
+    db.close()
+    window.destroy()
+
+def error_message(error_type, message, error_trace):
+    messagebox.showerror("Something went wrong", f"{message}, {error_type}")
+
+
+
+
 def show_menu():
 
     for widget in menu_scrollable_frame.winfo_children():
@@ -502,4 +512,7 @@ def on_tab_change(event):
 
 tabs.bind("<<NotebookTabChanged>>", on_tab_change)
 
+
+window.report_callback_exception = error_message
+window.protocol("WM_DELETE_WINDOW", close_app)
 window.mainloop()
