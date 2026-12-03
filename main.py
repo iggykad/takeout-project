@@ -102,6 +102,12 @@ def insert_order(customer_id, is_delivery):
         (customer_id, is_delivery))
     return row[0]
 
+def insert_customer(name, tel_no):
+    row = db.fetch_one(
+        "INSERT INTO customers (customer_name, tel_no) VALUES (%s, %s) RETURNING customer_id",
+        (name, tel_no))
+    return row[0]
+
 def item_save(order_id, item_id, quantity):
     db.execute("INSERT INTO order_items (order_id, item_id, quantity) VALUES (%s, %s, %s)", (order_id, item_id, quantity))
 
@@ -190,15 +196,17 @@ def add_button_hover(button):
     button.bind("<Enter>", lambda event: button.config(bg=ACCENT_COLOUR))
     button.bind("<Leave>", lambda event: button.config(bg=HOVER_COLOUR))
 
-def look_up_customer(phone_box, result_label, found_customer):
+def look_up_customer(phone_box, result_label, found_customer, name_area):
     tel_no = phone_box.get()
     found = find_customer(tel_no)
     if found:
         result_label.config(text=found[1])
         found_customer["id"] = found[0]
+        name_area.pack_forget()
     else:
         result_label.config(text="New customer")
         found_customer.clear()
+        name_area.pack(anchor="w", after=result_label)
 
 def open_new_order_form():
 
@@ -207,7 +215,7 @@ def open_new_order_form():
     form = tk.Toplevel(window)
     form.title("New order")
     form.config(bg=BG_COLOUR)
-    form.geometry("400x400")
+    form.geometry("400x560")
     tk.Label(form, text="NEW ORDER", bg=BG_COLOUR, fg=TEXT_COLOUR, font=FONT_HEADING).pack(pady=(15, 5))
 
     tk.Label(form, text="TEL. NO", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=(10, 0), anchor="w")
@@ -215,7 +223,7 @@ def open_new_order_form():
     phone_box.pack(pady=5)
 
     find_button = tk.Button(form, text="Find",
-      command=lambda: look_up_customer(phone_box, result_label, found_customer),
+      command=lambda: look_up_customer(phone_box, result_label, found_customer, name_area),
       bg=HOVER_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY, relief="flat",
       cursor="hand2", activebackground=HOVER_COLOUR)
     find_button.pack(pady=5, anchor="w")
@@ -223,6 +231,12 @@ def open_new_order_form():
 
     result_label = tk.Label(form, text="", bg=BG_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY)
     result_label.pack()
+
+    name_area = tk.Frame(form, bg=BG_COLOUR)
+    tk.Label(name_area, text="NAME (NEW CUSTOMERS)", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=(10, 0), anchor="w")
+    name_box = tk.Entry(name_area, font=FONT_BODY, bg=ROW_COLOUR, fg=TEXT_COLOUR, insertbackground=TEXT_COLOUR, relief="flat")
+    name_box.pack(pady=5)
+
 
     delivery_choice = tk.BooleanVar(value=True)
     tk.Label(form, text="TYPE", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=(10, 0), anchor="w")
@@ -240,17 +254,26 @@ def open_new_order_form():
     quantity_box.pack(pady=5, anchor="w")
 
     create_button = tk.Button(form, text="Create order",
-          command=lambda: create_order(delivery_choice, form, dish_picker, quantity_box, menu, found_customer),
+          command=lambda: create_order(delivery_choice, form, dish_picker, quantity_box, menu, found_customer, name_box, phone_box),
           bg=HOVER_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY, relief="flat",
           cursor="hand2", activebackground=HOVER_COLOUR)
     create_button.pack(pady=10, anchor="w")
     add_button_hover(create_button)
 
-def create_order(delivery_choice, form, dish_picker, quantity_box, menu, found_customer):
+def create_order(delivery_choice, form, dish_picker, quantity_box, menu, found_customer, name_box, phone_box):
 
     if not found_customer:
-        messagebox.showwarning("No customer", "Find a customer by phone number first.")
-        return
+        tel_no = phone_box.get().strip()
+        existing = find_customer(tel_no)
+        if existing:
+            found_customer["id"] = existing[0]
+        else:
+            name = name_box.get().strip()
+            if name == "":
+                messagebox.showwarning("No customer", "Find a customer by phone number first.")
+                return
+            found_customer["id"] = insert_customer(name, tel_no)
+
 
     customer_id = found_customer["id"]
 
