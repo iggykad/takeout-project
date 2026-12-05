@@ -166,26 +166,26 @@ def toggle_details(frame, details):
     """Opens detail panel if closed, closes it if it's open. Animation using grow_details and shrink_details"""
 
     if details.winfo_ismapped() == True:
-        shrink_details(details, 90)
+        shrink_details(details, DETAILS_PANEL_HEIGHT)
     
     else:
-        details.pack(fill="x", padx=10, after=frame)
+        details.pack(fill="x", padx=DETAILS_PADDING, after=frame)
         details.config(height=1)
         grow_details(details, 1)
 
 def grow_details(details, height):
-    """increases panel height, calls itself again after 10ms until full height is reached"""
+    """increases panel height, calls itself again after short delay until full height is reached"""
 
     details.config(height=height)
-    if height < 90:
-        details.after(10, lambda: grow_details(details, height + ANIMATION_STEP))
+    if height < DETAILS_PANEL_HEIGHT:
+        details.after(DETAILS_ANIMATION_DELAY, lambda: grow_details(details, height + ANIMATION_STEP))
 
 def shrink_details(details, height):
-    """decreases panel height, calls itself again after 10ms until minimum height is reached, then hides it"""
+    """decreases panel height, calls itself again after short delay until minimum height is reached, then hides it"""
 
     details.config(height=height)
     if height > 1:
-        details.after(10, lambda: shrink_details(details, height - ANIMATION_STEP))
+        details.after(DETAILS_ANIMATION_DELAY, lambda: shrink_details(details, height - ANIMATION_STEP))
     else:
         details.pack_forget()
 
@@ -216,49 +216,49 @@ def open_new_order_form(orders_scrollable_frame, db):
     form = tk.Toplevel(orders_scrollable_frame)
     form.title("New order")
     form.config(bg=BG_COLOUR)
-    form.geometry("400x560")
-    tk.Label(form, text="NEW ORDER", bg=BG_COLOUR, fg=TEXT_COLOUR, font=FONT_HEADING).pack(pady=(15, 5))
+    form.geometry(FORM_SIZE)
+    tk.Label(form, text="NEW ORDER", bg=BG_COLOUR, fg=TEXT_COLOUR, font=FONT_HEADING).pack(pady=(FORM_HEADING_PADDING))
 
-    tk.Label(form, text="TEL. NO", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=(10, 0), anchor="w")
+    tk.Label(form, text="TEL. NO", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=FORM_LABEL_PADDING, anchor="w")
     phone_box = tk.Entry(form, font=FONT_BODY, bg=ROW_COLOUR, fg=TEXT_COLOUR, insertbackground=TEXT_COLOUR, relief="flat")
-    phone_box.pack(pady=5)
+    phone_box.pack(pady=FORM_FIELD_PADDING)
 
     find_button = tk.Button(form, text="Find",
       command=lambda: look_up_customer(phone_box, result_label, found_customer, name_area, db),
       bg=HOVER_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY, relief="flat",
       cursor="hand2", activebackground=HOVER_COLOUR)
-    find_button.pack(pady=5, anchor="w")
+    find_button.pack(pady=FORM_FIELD_PADDING, anchor="w")
     add_button_hover(find_button)
 
     result_label = tk.Label(form, text="", bg=BG_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY)
     result_label.pack()
 
     name_area = tk.Frame(form, bg=BG_COLOUR)
-    tk.Label(name_area, text="NAME (NEW CUSTOMERS)", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=(10, 0), anchor="w")
+    tk.Label(name_area, text="NAME (NEW CUSTOMERS)", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=FORM_LABEL_PADDING, anchor="w")
     name_box = tk.Entry(name_area, font=FONT_BODY, bg=ROW_COLOUR, fg=TEXT_COLOUR, insertbackground=TEXT_COLOUR, relief="flat")
-    name_box.pack(pady=5)
+    name_box.pack(pady=FORM_FIELD_PADDING)
 
 
     delivery_choice = tk.BooleanVar(value=True)
-    tk.Label(form, text="TYPE", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=(10, 0), anchor="w")
+    tk.Label(form, text="TYPE", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=FORM_LABEL_PADDING, anchor="w")
     tk.Radiobutton(form, text="Delivery", variable=delivery_choice, value=True, bg=BG_COLOUR, fg=TEXT_COLOUR, selectcolor=ROW_COLOUR, font=FONT_BODY).pack(anchor="w")
     tk.Radiobutton(form, text="Pickup", variable=delivery_choice, value=False, bg=BG_COLOUR, fg=TEXT_COLOUR, selectcolor=ROW_COLOUR, font=FONT_BODY).pack(anchor="w")
 
     menu = get_menu_items(db)
     dish_names = [row[1] for row in menu]
-    tk.Label(form, text="DISH", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=(10, 0), anchor="w")
+    tk.Label(form, text="DISH", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=FORM_LABEL_PADDING, anchor="w")
     dish_picker = ttk.Combobox(form, values=dish_names, state="readonly")
-    dish_picker.pack(pady=5, anchor="w")
+    dish_picker.pack(pady=FORM_FIELD_PADDING, anchor="w")
 
-    tk.Label(form, text="QUANTITY", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=(10, 0), anchor="w")
-    quantity_box = tk.Spinbox(form, from_=1, to=10, width=5)
-    quantity_box.pack(pady=5, anchor="w")
+    tk.Label(form, text="QUANTITY", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=FORM_LABEL_PADDING, anchor="w")
+    quantity_box = tk.Spinbox(form, from_=1, to=MAX_QUANTITY, width=QUANTITY_BOX_WIDTH)
+    quantity_box.pack(pady=FORM_FIELD_PADDING, anchor="w")
 
     create_button = tk.Button(form, text="Create order",
           command=lambda: create_order(delivery_choice, form, dish_picker, quantity_box, menu, found_customer, name_box, phone_box, orders_scrollable_frame, db),
           bg=HOVER_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY, relief="flat",
           cursor="hand2", activebackground=HOVER_COLOUR)
-    create_button.pack(pady=10, anchor="w")
+    create_button.pack(pady=FORM_BUTTON_PADDING, anchor="w")
     add_button_hover(create_button)
 
 def create_order(delivery_choice, form, dish_picker, quantity_box, menu, found_customer, name_box, phone_box, orders_scrollable_frame, db):
@@ -302,7 +302,6 @@ class Order:
     is_delivery: bool
     status_delivery: str
 
-
 def show_orders(orders_scrollable_frame, db):
     """clears orders page and builds one clickable row per active order. When clicked, a button to advance status and a details panel are displayed"""
 
@@ -324,8 +323,8 @@ def show_orders(orders_scrollable_frame, db):
     for row in results:
 
         frame = tk.Frame(orders_scrollable_frame, bg=ROW_COLOUR, cursor="hand2")
-        frame.pack(fill="x", padx=10, pady=4)
-        order_options = tk.Frame(orders_scrollable_frame, bg=HOVER_COLOUR, height=90)
+        frame.pack(fill="x", padx=ORDER_ROW_SPACING_X, pady=ORDER_ROW_SPACING_Y)
+        order_options = tk.Frame(orders_scrollable_frame, bg=HOVER_COLOUR, height=DETAILS_PANEL_HEIGHT)
         order_options.pack_propagate(False)
         total = row[5] or 0
         options_label = tk.Label(order_options, text=f"{'Delivery' if row[3] else 'Pickup'} | {row[4]} | Total: £{total}", bg=HOVER_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY)
@@ -342,7 +341,7 @@ def show_orders(orders_scrollable_frame, db):
 
         cells = []
         for column, value in enumerate(values):
-            cell = tk.Label(frame, text=value, bg=ROW_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY, anchor="w", padx=10, pady=8, cursor="hand2", width=COLUMN_WIDTHS[column])
+            cell = tk.Label(frame, text=value, bg=ROW_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY, anchor="w", padx=CELL_PADDING_X, pady=CELL_PADDING_Y, cursor="hand2", width=COLUMN_WIDTHS[column])
             cell.grid(row=0, column=column, sticky="w")
             cells.append(cell)
 
@@ -463,13 +462,6 @@ def main():
     new_order_button.pack(side="top", anchor="w", padx=ORDER_PADDING_X, pady=ORDER_PADDING_Y)
     add_button_hover(new_order_button)
 
-    orders_scrollable_frame.bind("<Configure>", lambda e: orders_canvas.configure(
-        scrollregion=orders_canvas.bbox("all")
-    ))
-
-    orders_scrollbar.pack(side="right", fill="y")
-    orders_canvas.pack(side="left", fill="both", expand = True)
-
     # creates column headers for orders page 
     HEADERS = ["ORDER", "CUSTOMER", "DATE", "TYPE", "STATUS", "TOTAL"] 
 
@@ -479,6 +471,13 @@ def main():
     for column, name in enumerate(HEADERS):
         header_cell = tk.Label(header_frame, text=name, bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY, anchor="w", padx=COLUMN_PADDING, width=COLUMN_WIDTHS[column])
         header_cell.grid(row=0, column=column, sticky="w")
+
+    orders_scrollable_frame.bind("<Configure>", lambda e: orders_canvas.configure(
+        scrollregion=orders_canvas.bbox("all")
+    ))
+
+    orders_scrollbar.pack(side="right", fill="y")
+    orders_canvas.pack(side="left", fill="both", expand = True)
 
     # creates completed orders page
     completed_canvas = tk.Canvas(completed_page)
