@@ -5,6 +5,7 @@ from config import *
 from datetime import date
 #from tabs import Tab
 from tkinter import Event, messagebox, ttk
+from dataclasses import dataclass
 
 class RestaurantDatabase:
     def __init__(self):
@@ -293,14 +294,16 @@ def create_order(delivery_choice, form, dish_picker, quantity_box, menu, found_c
 
     messagebox.showinfo("Order created", f"Order #{new_id:04d} created")
 
-
+@dataclass
 class Order:
     """data type for orders pulled from the database"""
     order_id: int
     customer_id: int
     order_date: date
     is_delivery: bool
-    status_delivery: str
+    status: str
+    total: float
+    customer_name: str | None = None
 
 def show_orders(orders_scrollable_frame, db):
     """clears orders page and builds one clickable row per active order. When clicked, a button to advance status and a details panel are displayed"""
@@ -309,33 +312,25 @@ def show_orders(orders_scrollable_frame, db):
         widget.destroy()
 
     results = get_active_orders(db) #list of all active orders
-
     
-    #0 = order_id 
-    #1 = customer_id
-    #2 = order_date
-    #3 = is_delivery
-    #4 = status
-    #5 = total
-    #6 = customer_name
-    
-
     for row in results:
+
+        order = Order(*row) # hands 7 values to Order one by one in sequence.
 
         frame = tk.Frame(orders_scrollable_frame, bg=ROW_COLOUR, cursor="hand2")
         frame.pack(fill="x", padx=ORDER_ROW_SPACING_X, pady=ORDER_ROW_SPACING_Y)
         order_options = tk.Frame(orders_scrollable_frame, bg=HOVER_COLOUR, height=DETAILS_PANEL_HEIGHT)
         order_options.pack_propagate(False)
-        total = row[5] or 0
-        options_label = tk.Label(order_options, text=f"{'Delivery' if row[3] else 'Pickup'} | {row[4]} | Total: £{total}", bg=HOVER_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY)
+        total = order.total or 0
+        options_label = tk.Label(order_options, text=f"{'Delivery' if order.is_delivery else 'Pickup'} | {order.status} | Total: £{total}", bg=HOVER_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY)
         options_label.pack()
 
         values = [
-            f"#{row[0]:04d}",
-            row[6],
-            row[2],
-            'Delivery' if row[3] else 'Pickup',
-            row[4],
+            f"#{order.order_id:04d}",
+            order.customer_name,
+            order.order_date,
+            'Delivery' if order.is_delivery else 'Pickup',
+            order.status,
             f"£{total}",
         ]
 
@@ -355,7 +350,7 @@ def show_orders(orders_scrollable_frame, db):
         # same as above, stores order_id, status and is_delivery bool
         button = tk.Button(order_options, 
                            text=">> Progress order status >>", 
-                           command=lambda order_id = row[0], order_status = row[4], is_delivery = row[3]: 
+                           command=lambda order_id = order.order_id, order_status = order.status, is_delivery = order.is_delivery: 
                            advance_order(order_id, order_status, is_delivery, orders_scrollable_frame, db), bg=HOVER_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY, relief="flat", cursor="hand2", activebackground=HOVER_COLOUR
                            )
         
@@ -363,7 +358,7 @@ def show_orders(orders_scrollable_frame, db):
         add_button_hover(button)
 
 def show_completed(completed_scrollable_frame, db):
-    """clears completed orders page and fills it with finished orders. """
+    """clears completed orders page and fills it with finished orders."""
 
     for widget in completed_scrollable_frame.winfo_children():
         widget.destroy()
@@ -371,7 +366,8 @@ def show_completed(completed_scrollable_frame, db):
     results = get_completed_orders(db)
 
     for row in results:
-            label = tk.Label(completed_scrollable_frame, text=f"Order #{row[0]:04d} | {row[2]} | {'Delivery' if row[3] else 'Pickup'} | Total: £{row[5]}", bg=BG_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY)
+            order = Order(*row)
+            label = tk.Label(completed_scrollable_frame, text=f"Order #{order.order_id:04d} | {order.order_date} | {'Delivery' if order.is_delivery else 'Pickup'} | Total: £{order.total}" or 0, bg=BG_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY)
             label.pack(anchor="w")
 
 def main(): 
