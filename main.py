@@ -6,6 +6,7 @@ from tkinter import Event, messagebox, ttk
 from types import TracebackType
 from database import RestaurantDatabase, get_menu_items, get_customers, find_customer, get_active_orders, get_completed_orders, insert_order, insert_customer, item_save, update_order_status
 from models import Order
+from ui_helpers import add_button_hover, toggle_details, set_row_colour
 
 def error_message(error_type: type[BaseException], message: BaseException, error_trace: TracebackType) -> None:
     messagebox.showerror("Something went wrong", f"{message}, {error_type}")
@@ -54,44 +55,7 @@ def advance_order(order_id: int, order_status: str, is_delivery: bool, orders_sc
     if new_status in ('picked_up', 'delivered'):
         messagebox.showinfo("Order update", f"Order #{order_id:04d} complete")
 
-def set_row_colour(frame: tk.Frame, colour: str) -> None: 
-    """changes background colour of a row"""
 
-    frame.config(bg=colour)
-    for child in frame.winfo_children():
-        child.config(bg=colour)
-
-def toggle_details(frame: tk.Frame, details: tk.Frame) -> None:
-    """Opens detail panel if closed, closes it if it's open. Animation using grow_details and shrink_details"""
-
-    if details.winfo_ismapped() == True:
-        shrink_details(details, DETAILS_PANEL_HEIGHT)
-    
-    else:
-        details.pack(fill="x", padx=DETAILS_PADDING, after=frame)
-        details.config(height=1)
-        grow_details(details, 1)
-
-def grow_details(details: tk.Frame, height: int) -> None:
-    """increases panel height, calls itself again after short delay until full height is reached"""
-
-    details.config(height=height)
-    if height < DETAILS_PANEL_HEIGHT:
-        details.after(DETAILS_ANIMATION_DELAY, lambda: grow_details(details, height + ANIMATION_STEP))
-
-def shrink_details(details: tk.Frame, height: int) -> None:
-    """decreases panel height, calls itself again after short delay until minimum height is reached, then hides it"""
-
-    details.config(height=height)
-    if height > 1:
-        details.after(DETAILS_ANIMATION_DELAY, lambda: shrink_details(details, height - ANIMATION_STEP))
-    else:
-        details.pack_forget()
-
-def add_button_hover(button: tk.Button) -> None:
-    """changes button colour upon hover, changes back when not hovering"""
-    button.bind("<Enter>", lambda event: button.config(bg=ACCENT_COLOUR))
-    button.bind("<Leave>", lambda event: button.config(bg=HOVER_COLOUR))
 
 def look_up_customer(phone_box: tk.Entry, result_label: tk.Label, found_customer: dict, name_area: tk.Frame, db: RestaurantDatabase) -> None:
     """searches for a customer by tel_no"""
