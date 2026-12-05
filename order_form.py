@@ -1,3 +1,5 @@
+"""The New Order pop-up window: customer lookup and order creation."""
+
 import tkinter as tk
 from tkinter import ttk, messagebox
 from database import RestaurantDatabase, find_customer, get_menu_items, insert_order, insert_customer, item_save

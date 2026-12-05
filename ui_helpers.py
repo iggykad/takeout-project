@@ -1,3 +1,4 @@
+"""Small reusable UI effects: row hover colours, details panel animation, button hover."""
 import tkinter as tk
 from config import *
 

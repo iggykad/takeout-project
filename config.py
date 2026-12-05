@@ -1,3 +1,4 @@
+"""All constants for the app (colours, fonts, sizes, spacing) and database settings loaded from .env."""
 from dotenv import load_dotenv
 import os 
 

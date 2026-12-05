@@ -1,3 +1,4 @@
+"""Entry point. Builds the main window, notebook tabs and scrollable pages, then starts the app."""
 import tkinter as tk
 from config import *
 from tkinter import Event, messagebox, ttk
@@ -8,12 +9,8 @@ from tabs import show_menu, show_customers, show_orders, show_completed
 from order_form import open_new_order_form
 
 def error_message(error_type: type[BaseException], message: BaseException, error_trace: TracebackType) -> None:
+    """Shows any unexpected error in a pop-up instead of crashing silently."""
     messagebox.showerror("Something went wrong", f"{message}, {error_type}")
-
-
-
-
-
 
 def main() -> None: 
     """Entry point of the program"""

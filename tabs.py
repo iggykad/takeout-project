@@ -1,3 +1,5 @@
+"""Functions that fill each notebook tab with data from the database."""
+
 import tkinter as tk
 from tkinter import messagebox
 from order_states import allowed

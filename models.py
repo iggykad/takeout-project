@@ -1,3 +1,4 @@
+"""Custom data types for rows pulled from the database."""
 from dataclasses import dataclass
 from datetime import date
 
