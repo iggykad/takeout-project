@@ -1,6 +1,7 @@
 """Custom data types for rows pulled from the database."""
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
 
 @dataclass
 class Order:
@@ -10,5 +11,5 @@ class Order:
     order_date: date
     is_delivery: bool
     status: str
-    total: float
+    total: Decimal | None
     customer_name: str | None = None
