@@ -6,6 +6,7 @@ from datetime import date
 #from tabs import Tab
 from tkinter import Event, messagebox, ttk
 from dataclasses import dataclass
+from types import TracebackType
 
 class RestaurantDatabase:
     def __init__(self):
@@ -51,17 +52,17 @@ class RestaurantDatabase:
             self.connection.rollback()
             raise
             
-def get_menu_items(db):
+def get_menu_items(db: RestaurantDatabase) -> list[tuple]:
     return db.fetch_all("SELECT * FROM menu_items")
 
-def get_customers(db):
+def get_customers(db: RestaurantDatabase) -> list[tuple]:
     return db.fetch_all("SELECT * FROM customers")
 
-def find_customer(tel_no, db):
+def find_customer(tel_no: str, db: RestaurantDatabase) -> tuple | None:
     return db.fetch_one("SELECT customer_id, customer_name FROM customers WHERE tel_no = %s", (tel_no,))
 
 
-def get_active_orders(db):
+def get_active_orders(db: RestaurantDatabase) -> list[tuple]:
     return db.fetch_all(
             """SELECT orders.*, totals.total, customers.customer_name
             FROM orders
@@ -76,7 +77,7 @@ def get_active_orders(db):
             ORDER BY orders.order_date DESC
             """)
 
-def get_completed_orders(db):
+def get_completed_orders(db: RestaurantDatabase) -> list[tuple]:
     return db.fetch_all(
                     """SELECT orders.*, totals.total
                     FROM orders
@@ -90,29 +91,29 @@ def get_completed_orders(db):
                     ORDER BY orders.order_id
                     """)
 
-def insert_order(customer_id, is_delivery, db):
+def insert_order(customer_id: int, is_delivery: bool, db: RestaurantDatabase) -> int:
     row = db.fetch_one(
         """INSERT INTO orders (order_id, customer_id, order_date, is_delivery)
         VALUES ((SELECT MAX(order_id) + 1 FROM orders), %s, CURRENT_DATE, %s) RETURNING order_id""",
         (customer_id, is_delivery))
     return row[0]
 
-def insert_customer(name, tel_no, db):
+def insert_customer(name: str, tel_no: str, db: RestaurantDatabase) -> int:
     row = db.fetch_one(
         "INSERT INTO customers (customer_name, tel_no) VALUES (%s, %s) RETURNING customer_id",
         (name, tel_no))
     return row[0]
 
-def item_save(order_id, item_id, quantity, db):
+def item_save(order_id: int, item_id: int, quantity: int, db: RestaurantDatabase) -> None:
     db.execute("INSERT INTO order_items (order_id, item_id, quantity) VALUES (%s, %s, %s)", (order_id, item_id, quantity))
 
-def update_order_status(order_id, new_status, db):
+def update_order_status(order_id: int, new_status: str, db: RestaurantDatabase) -> None:
     db.execute("UPDATE orders SET status = %s WHERE order_id = %s", (new_status, order_id))
 
-def error_message(error_type, message, error_trace):
+def error_message(error_type: type[BaseException], message: BaseException, error_trace: TracebackType) -> None:
     messagebox.showerror("Something went wrong", f"{message}, {error_type}")
 
-def show_menu(menu_scrollable_frame, db):
+def show_menu(menu_scrollable_frame: tk.Frame, db: RestaurantDatabase) -> None:
     """Clears menu page, fills it with current menu items from database"""
 
     for widget in menu_scrollable_frame.winfo_children():
@@ -124,7 +125,7 @@ def show_menu(menu_scrollable_frame, db):
         label = tk.Label(menu_scrollable_frame, text=f"{row[1]} | £{row[2]} | {row[3]}", bg=BG_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY,)
         label.pack(anchor="w")
 
-def show_customers(customers_scrollable_frame, db): 
+def show_customers(customers_scrollable_frame: tk.Frame, db: RestaurantDatabase) -> None: 
     """Clears customers page, fills it with customer data from database"""
 
     for widget in customers_scrollable_frame.winfo_children():
@@ -137,7 +138,7 @@ def show_customers(customers_scrollable_frame, db):
         label.pack(anchor="w")
 
 
-def advance_order(order_id, order_status, is_delivery, orders_scrollable_frame, db): 
+def advance_order(order_id: int, order_status: str, is_delivery: bool, orders_scrollable_frame: tk.Frame, db: RestaurantDatabase) -> None: 
     """This advances the order stage, saves it, refreshes the page and shows a message if the order is complete"""
 
     if not allowed[order_status]:
@@ -156,14 +157,14 @@ def advance_order(order_id, order_status, is_delivery, orders_scrollable_frame, 
     if new_status in ('picked_up', 'delivered'):
         messagebox.showinfo("Order update", f"Order #{order_id:04d} complete")
 
-def set_row_colour(frame, colour): 
+def set_row_colour(frame: tk.Frame, colour: str) -> None: 
     """changes background colour of a row"""
 
     frame.config(bg=colour)
     for child in frame.winfo_children():
         child.config(bg=colour)
 
-def toggle_details(frame, details):
+def toggle_details(frame: tk.Frame, details: tk.Frame) -> None:
     """Opens detail panel if closed, closes it if it's open. Animation using grow_details and shrink_details"""
 
     if details.winfo_ismapped() == True:
@@ -174,14 +175,14 @@ def toggle_details(frame, details):
         details.config(height=1)
         grow_details(details, 1)
 
-def grow_details(details, height):
+def grow_details(details: tk.Frame, height: int) -> None:
     """increases panel height, calls itself again after short delay until full height is reached"""
 
     details.config(height=height)
     if height < DETAILS_PANEL_HEIGHT:
         details.after(DETAILS_ANIMATION_DELAY, lambda: grow_details(details, height + ANIMATION_STEP))
 
-def shrink_details(details, height):
+def shrink_details(details: tk.Frame, height: int) -> None:
     """decreases panel height, calls itself again after short delay until minimum height is reached, then hides it"""
 
     details.config(height=height)
@@ -190,12 +191,12 @@ def shrink_details(details, height):
     else:
         details.pack_forget()
 
-def add_button_hover(button):
+def add_button_hover(button: tk.Button) -> None:
     """changes button colour upon hover, changes back when not hovering"""
     button.bind("<Enter>", lambda event: button.config(bg=ACCENT_COLOUR))
     button.bind("<Leave>", lambda event: button.config(bg=HOVER_COLOUR))
 
-def look_up_customer(phone_box, result_label, found_customer, name_area, db):
+def look_up_customer(phone_box: tk.Entry, result_label: tk.Label, found_customer: dict, name_area: tk.Frame, db: RestaurantDatabase) -> None:
     """searches for a customer by tel_no"""
 
     tel_no = phone_box.get()
@@ -209,7 +210,7 @@ def look_up_customer(phone_box, result_label, found_customer, name_area, db):
         found_customer.clear()
         name_area.pack(anchor="w", after=result_label)
 
-def open_new_order_form(orders_scrollable_frame, db):
+def open_new_order_form(orders_scrollable_frame: tk.Frame, db: RestaurantDatabase) -> None:
     """Opens a separate window to create a new order"""
 
     found_customer = {}
@@ -262,7 +263,7 @@ def open_new_order_form(orders_scrollable_frame, db):
     create_button.pack(pady=FORM_BUTTON_PADDING, anchor="w")
     add_button_hover(create_button)
 
-def create_order(delivery_choice, form, dish_picker, quantity_box, menu, found_customer, name_box, phone_box, orders_scrollable_frame, db):
+def create_order(delivery_choice: tk.BooleanVar, form: tk.Toplevel, dish_picker: ttk.Combobox, quantity_box: tk.Spinbox, menu: list[tuple], found_customer: dict, name_box: tk.Entry, phone_box: tk.Entry, orders_scrollable_frame: tk.Frame, db: RestaurantDatabase) -> None:
     """Uses found customer (or saves a new one), saves order and chosen dish, refreshes the page and closes the form."""
 
     if not found_customer:
@@ -305,7 +306,7 @@ class Order:
     total: float
     customer_name: str | None = None
 
-def show_orders(orders_scrollable_frame, db):
+def show_orders(orders_scrollable_frame: tk.Frame, db: RestaurantDatabase) -> None:
     """clears orders page and builds one clickable row per active order. When clicked, a button to advance status and a details panel are displayed"""
 
     for widget in orders_scrollable_frame.winfo_children():
@@ -357,7 +358,7 @@ def show_orders(orders_scrollable_frame, db):
         button.pack(anchor="center")
         add_button_hover(button)
 
-def show_completed(completed_scrollable_frame, db):
+def show_completed(completed_scrollable_frame: tk.Frame, db: RestaurantDatabase) -> None:
     """clears completed orders page and fills it with finished orders."""
 
     for widget in completed_scrollable_frame.winfo_children():
@@ -367,10 +368,10 @@ def show_completed(completed_scrollable_frame, db):
 
     for row in results:
             order = Order(*row)
-            label = tk.Label(completed_scrollable_frame, text=f"Order #{order.order_id:04d} | {order.order_date} | {'Delivery' if order.is_delivery else 'Pickup'} | Total: £{order.total}" or 0, bg=BG_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY)
+            label = tk.Label(completed_scrollable_frame, text=f"Order #{order.order_id:04d} | {order.order_date} | {'Delivery' if order.is_delivery else 'Pickup'} | Total: £{order.total or 0}" , bg=BG_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY)
             label.pack(anchor="w")
 
-def main(): 
+def main() -> None: 
     """Entry point of the program"""
 
     window = tk.Tk()
@@ -513,7 +514,7 @@ def main():
         choose_frame = TAB_FRAMES[selected]
         choose_tab(choose_frame, db) # runs the currently selected tab's show_ function 
         
-    def close_app():
+    def close_app() -> None:
         db.close()
         window.destroy()
         
