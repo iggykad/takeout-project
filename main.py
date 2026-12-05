@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from types import TracebackType
 
 class RestaurantDatabase:
-    def __init__(self):
+    def __init__(self) -> None:
         self.connection = psycopg2.connect(
         dbname=DB_NAME,
         user=DB_USER,
@@ -18,10 +18,10 @@ class RestaurantDatabase:
         port=DB_PORT            
         )
 
-    def close(self):
+    def close(self) -> None:
         self.connection.close()
 
-    def fetch_all(self, sql, params=None):
+    def fetch_all(self, sql: str, params: tuple | None = None) -> list[tuple]:
         try:
             with self.connection.cursor() as cursor:
                 cursor.execute(sql, params)
@@ -32,7 +32,7 @@ class RestaurantDatabase:
             self.connection.rollback()
             raise
 
-    def fetch_one(self, sql, params = None):
+    def fetch_one(self, sql: str, params: tuple | None = None) -> tuple | None:
         try:
             with self.connection.cursor() as cursor:
                 cursor.execute(sql, params)
@@ -43,7 +43,7 @@ class RestaurantDatabase:
             self.connection.rollback()
             raise
 
-    def execute(self, sql, params = None):
+    def execute(self, sql: str, params: tuple | None = None) -> None:
         try:
             with self.connection.cursor() as cursor:
                 cursor.execute(sql, params)
