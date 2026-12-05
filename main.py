@@ -1,13 +1,11 @@
-import psycopg2
 import tkinter as tk
 from order_states import allowed
 from config import *
-from datetime import date
 #from tabs import Tab
 from tkinter import Event, messagebox, ttk
-from dataclasses import dataclass
 from types import TracebackType
 from database import RestaurantDatabase, get_menu_items, get_customers, find_customer, get_active_orders, get_completed_orders, insert_order, insert_customer, item_save, update_order_status
+from models import Order
 
 def error_message(error_type: type[BaseException], message: BaseException, error_trace: TracebackType) -> None:
     messagebox.showerror("Something went wrong", f"{message}, {error_type}")
@@ -194,16 +192,7 @@ def create_order(delivery_choice: tk.BooleanVar, form: tk.Toplevel, dish_picker:
 
     messagebox.showinfo("Order created", f"Order #{new_id:04d} created")
 
-@dataclass
-class Order:
-    """data type for orders pulled from the database"""
-    order_id: int
-    customer_id: int
-    order_date: date
-    is_delivery: bool
-    status: str
-    total: float
-    customer_name: str | None = None
+
 
 def show_orders(orders_scrollable_frame: tk.Frame, db: RestaurantDatabase) -> None:
     """clears orders page and builds one clickable row per active order. When clicked, a button to advance status and a details panel are displayed"""
