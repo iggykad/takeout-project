@@ -1,20 +1,19 @@
 import psycopg2
 import tkinter as tk
-from tkinter import ttk
 from order_states import allowed
-from tkinter import messagebox
-import config
-
-ANIMATION_STEP = 30
+from config import *
+from datetime import date
+#from tabs import Tab
+from tkinter import Event, messagebox, ttk
 
 class RestaurantDatabase:
     def __init__(self):
         self.connection = psycopg2.connect(
-        dbname=config.DB_NAME,
-        user=config.DB_USER,
-        password=config.DB_PASSWORD,
-        host=config.DB_HOST,
-        port=config.DB_PORT            
+        dbname=DB_NAME,
+        user=DB_USER,
+        password=DB_PASSWORD,
+        host=DB_HOST,
+        port=DB_PORT            
         )
 
     def close(self):
@@ -31,7 +30,7 @@ class RestaurantDatabase:
             self.connection.rollback()
             raise
 
-    def fetch_one(self, sql, params=None):
+    def fetch_one(self, sql, params = None):
         try:
             with self.connection.cursor() as cursor:
                 cursor.execute(sql, params)
@@ -42,7 +41,7 @@ class RestaurantDatabase:
             self.connection.rollback()
             raise
 
-    def execute(self, sql, params=None):
+    def execute(self, sql, params = None):
         try:
             with self.connection.cursor() as cursor:
                 cursor.execute(sql, params)
@@ -50,22 +49,18 @@ class RestaurantDatabase:
         except Exception:
             self.connection.rollback()
             raise
-
-
-def get_menu_items():
+            
+def get_menu_items(db):
     return db.fetch_all("SELECT * FROM menu_items")
 
-
-def get_customers():
+def get_customers(db):
     return db.fetch_all("SELECT * FROM customers")
 
-def find_customer(tel_no):
+def find_customer(tel_no, db):
     return db.fetch_one("SELECT customer_id, customer_name FROM customers WHERE tel_no = %s", (tel_no,))
 
-def get_orders():
-    return db.fetch_all("SELECT * FROM orders ORDER BY order_id")
 
-def get_active_orders():
+def get_active_orders(db):
     return db.fetch_all(
             """SELECT orders.*, totals.total, customers.customer_name
             FROM orders
@@ -77,11 +72,10 @@ def get_active_orders():
             ) AS totals ON orders.order_id = totals.order_id
             JOIN customers ON orders.customer_id = customers.customer_id
             WHERE orders.status NOT IN ('delivered', 'picked_up')
-            ORDER BY orders.order_id
+            ORDER BY orders.order_date DESC
             """)
 
-
-def get_completed_orders():
+def get_completed_orders(db):
     return db.fetch_all(
                     """SELECT orders.*, totals.total
                     FROM orders
@@ -95,67 +89,55 @@ def get_completed_orders():
                     ORDER BY orders.order_id
                     """)
 
-def insert_order(customer_id, is_delivery):
+def insert_order(customer_id, is_delivery, db):
     row = db.fetch_one(
         """INSERT INTO orders (order_id, customer_id, order_date, is_delivery)
         VALUES ((SELECT MAX(order_id) + 1 FROM orders), %s, CURRENT_DATE, %s) RETURNING order_id""",
         (customer_id, is_delivery))
     return row[0]
 
-def insert_customer(name, tel_no):
+def insert_customer(name, tel_no, db):
     row = db.fetch_one(
         "INSERT INTO customers (customer_name, tel_no) VALUES (%s, %s) RETURNING customer_id",
         (name, tel_no))
     return row[0]
 
-def item_save(order_id, item_id, quantity):
+def item_save(order_id, item_id, quantity, db):
     db.execute("INSERT INTO order_items (order_id, item_id, quantity) VALUES (%s, %s, %s)", (order_id, item_id, quantity))
 
-def update_order_status(order_id, new_status):
+def update_order_status(order_id, new_status, db):
     db.execute("UPDATE orders SET status = %s WHERE order_id = %s", (new_status, order_id))
-
-
-
-####################################################################
-
-def close_app():
-    db.close()
-    window.destroy()
 
 def error_message(error_type, message, error_trace):
     messagebox.showerror("Something went wrong", f"{message}, {error_type}")
 
-
-
-
-def show_menu():
+def show_menu(menu_scrollable_frame, db):
+    """Clears menu page, fills it with current menu items from database"""
 
     for widget in menu_scrollable_frame.winfo_children():
             widget.destroy()
 
-    results = get_menu_items()
-
-    
+    results = get_menu_items(db)
 
     for row in results:
         label = tk.Label(menu_scrollable_frame, text=f"{row[1]} | £{row[2]} | {row[3]}", bg=BG_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY,)
         label.pack(anchor="w")
 
-
-
-def show_customers():
+def show_customers(customers_scrollable_frame, db): 
+    """Clears customers page, fills it with customer data from database"""
 
     for widget in customers_scrollable_frame.winfo_children():
         widget.destroy()
 
-    results = get_customers()
+    results = get_customers(db)
 
     for row in results:
         label = tk.Label(customers_scrollable_frame, text=f"{row[1]} | {row[2]} | {row[3]}", bg=BG_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY)
         label.pack(anchor="w")
 
 
-def advance_order(order_id, order_status, is_delivery):
+def advance_order(order_id, order_status, is_delivery, orders_scrollable_frame, db): 
+    """This advances the order stage, saves it, refreshes the page and shows a message if the order is complete"""
 
     if not allowed[order_status]:
         print("finished order")
@@ -166,21 +148,22 @@ def advance_order(order_id, order_status, is_delivery):
     if order_status == 'ready' and not is_delivery:
         new_status = 'picked_up'
 
-    update_order_status(order_id, new_status)
+    update_order_status(order_id, new_status, db)
 
-    show_orders()
-    window.update()
+    show_orders(orders_scrollable_frame, db)
+    orders_scrollable_frame.update()
     if new_status in ('picked_up', 'delivered'):
         messagebox.showinfo("Order update", f"Order #{order_id:04d} complete")
 
+def set_row_colour(frame, colour): 
+    """changes background colour of a row"""
 
-def set_row_colour(frame, colour):
     frame.config(bg=colour)
     for child in frame.winfo_children():
         child.config(bg=colour)
 
-
 def toggle_details(frame, details):
+    """Opens detail panel if closed, closes it if it's open. Animation using grow_details and shrink_details"""
 
     if details.winfo_ismapped() == True:
         shrink_details(details, 90)
@@ -191,11 +174,15 @@ def toggle_details(frame, details):
         grow_details(details, 1)
 
 def grow_details(details, height):
+    """increases panel height, calls itself again after 10ms until full height is reached"""
+
     details.config(height=height)
     if height < 90:
         details.after(10, lambda: grow_details(details, height + ANIMATION_STEP))
 
 def shrink_details(details, height):
+    """decreases panel height, calls itself again after 10ms until minimum height is reached, then hides it"""
+
     details.config(height=height)
     if height > 1:
         details.after(10, lambda: shrink_details(details, height - ANIMATION_STEP))
@@ -203,26 +190,30 @@ def shrink_details(details, height):
         details.pack_forget()
 
 def add_button_hover(button):
+    """changes button colour upon hover, changes back when not hovering"""
     button.bind("<Enter>", lambda event: button.config(bg=ACCENT_COLOUR))
     button.bind("<Leave>", lambda event: button.config(bg=HOVER_COLOUR))
 
-def look_up_customer(phone_box, result_label, found_customer, name_area):
+def look_up_customer(phone_box, result_label, found_customer, name_area, db):
+    """searches for a customer by tel_no"""
+
     tel_no = phone_box.get()
-    found = find_customer(tel_no)
-    if found:
+    found = find_customer(tel_no, db)
+    if found: # if found, name is shown and new customer namebox is hidden
         result_label.config(text=found[1])
         found_customer["id"] = found[0]
         name_area.pack_forget()
-    else:
+    else: # if not found, "New customer" and a namebox are shown. 
         result_label.config(text="New customer")
         found_customer.clear()
         name_area.pack(anchor="w", after=result_label)
 
-def open_new_order_form():
+def open_new_order_form(orders_scrollable_frame, db):
+    """Opens a separate window to create a new order"""
 
     found_customer = {}
     
-    form = tk.Toplevel(window)
+    form = tk.Toplevel(orders_scrollable_frame)
     form.title("New order")
     form.config(bg=BG_COLOUR)
     form.geometry("400x560")
@@ -233,7 +224,7 @@ def open_new_order_form():
     phone_box.pack(pady=5)
 
     find_button = tk.Button(form, text="Find",
-      command=lambda: look_up_customer(phone_box, result_label, found_customer, name_area),
+      command=lambda: look_up_customer(phone_box, result_label, found_customer, name_area, db),
       bg=HOVER_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY, relief="flat",
       cursor="hand2", activebackground=HOVER_COLOUR)
     find_button.pack(pady=5, anchor="w")
@@ -253,7 +244,7 @@ def open_new_order_form():
     tk.Radiobutton(form, text="Delivery", variable=delivery_choice, value=True, bg=BG_COLOUR, fg=TEXT_COLOUR, selectcolor=ROW_COLOUR, font=FONT_BODY).pack(anchor="w")
     tk.Radiobutton(form, text="Pickup", variable=delivery_choice, value=False, bg=BG_COLOUR, fg=TEXT_COLOUR, selectcolor=ROW_COLOUR, font=FONT_BODY).pack(anchor="w")
 
-    menu = get_menu_items()
+    menu = get_menu_items(db)
     dish_names = [row[1] for row in menu]
     tk.Label(form, text="DISH", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=(10, 0), anchor="w")
     dish_picker = ttk.Combobox(form, values=dish_names, state="readonly")
@@ -264,17 +255,18 @@ def open_new_order_form():
     quantity_box.pack(pady=5, anchor="w")
 
     create_button = tk.Button(form, text="Create order",
-          command=lambda: create_order(delivery_choice, form, dish_picker, quantity_box, menu, found_customer, name_box, phone_box),
+          command=lambda: create_order(delivery_choice, form, dish_picker, quantity_box, menu, found_customer, name_box, phone_box, orders_scrollable_frame, db),
           bg=HOVER_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY, relief="flat",
           cursor="hand2", activebackground=HOVER_COLOUR)
     create_button.pack(pady=10, anchor="w")
     add_button_hover(create_button)
 
-def create_order(delivery_choice, form, dish_picker, quantity_box, menu, found_customer, name_box, phone_box):
+def create_order(delivery_choice, form, dish_picker, quantity_box, menu, found_customer, name_box, phone_box, orders_scrollable_frame, db):
+    """Uses found customer (or saves a new one), saves order and chosen dish, refreshes the page and closes the form."""
 
     if not found_customer:
         tel_no = phone_box.get().strip()
-        existing = find_customer(tel_no)
+        existing = find_customer(tel_no, db)
         if existing:
             found_customer["id"] = existing[0]
         else:
@@ -282,36 +274,55 @@ def create_order(delivery_choice, form, dish_picker, quantity_box, menu, found_c
             if name == "":
                 messagebox.showwarning("No customer", "Find a customer by phone number first.")
                 return
-            found_customer["id"] = insert_customer(name, tel_no)
+            found_customer["id"] = insert_customer(name, tel_no, db)
 
 
     customer_id = found_customer["id"]
 
-    new_id = insert_order(customer_id, delivery_choice.get())
+    new_id = insert_order(customer_id, delivery_choice.get(), db)
 
     dish_position = dish_picker.current()
     quantity = int(quantity_box.get())
 
     if dish_position != -1:
         dish_id = menu[dish_position][0]
-        item_save(new_id, dish_id, quantity)
+        item_save(new_id, dish_id, quantity, db)
 
-    show_orders()
+    show_orders(orders_scrollable_frame, db)
     form.destroy()
 
     messagebox.showinfo("Order created", f"Order #{new_id:04d} created")
 
 
+class Order:
+    """data type for orders pulled from the database"""
+    order_id: int
+    customer_id: int
+    order_date: date
+    is_delivery: bool
+    status_delivery: str
 
 
-def show_orders():
+def show_orders(orders_scrollable_frame, db):
+    """clears orders page and builds one clickable row per active order. When clicked, a button to advance status and a details panel are displayed"""
 
     for widget in orders_scrollable_frame.winfo_children():
         widget.destroy()
 
-    results = get_active_orders()
+    results = get_active_orders(db) #list of all active orders
+
+    
+    #0 = order_id 
+    #1 = customer_id
+    #2 = order_date
+    #3 = is_delivery
+    #4 = status
+    #5 = total
+    #6 = customer_name
+    
 
     for row in results:
+
         frame = tk.Frame(orders_scrollable_frame, bg=ROW_COLOUR, cursor="hand2")
         frame.pack(fill="x", padx=10, pady=4)
         order_options = tk.Frame(orders_scrollable_frame, bg=HOVER_COLOUR, height=90)
@@ -334,185 +345,188 @@ def show_orders():
             cell = tk.Label(frame, text=value, bg=ROW_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY, anchor="w", padx=10, pady=8, cursor="hand2", width=COLUMN_WIDTHS[column])
             cell.grid(row=0, column=column, sticky="w")
             cells.append(cell)
-    
+
+        # current row frame is stored, so that each row displays its own details panel
         for widget in [frame] + cells:
             widget.bind("<Button-1>", lambda event, f=frame, d=order_options: toggle_details(f, d))
             widget.bind("<Enter>", lambda event, f=frame: set_row_colour(f, HOVER_COLOUR))
             widget.bind("<Leave>", lambda event, f=frame: set_row_colour(f, ROW_COLOUR))
       
 
-
+        # same as above, stores order_id, status and is_delivery bool
         button = tk.Button(order_options, 
                            text=">> Progress order status >>", 
                            command=lambda order_id = row[0], order_status = row[4], is_delivery = row[3]: 
-                           advance_order(order_id, order_status, is_delivery), bg=HOVER_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY, relief="flat", cursor="hand2", activebackground=HOVER_COLOUR
+                           advance_order(order_id, order_status, is_delivery, orders_scrollable_frame, db), bg=HOVER_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY, relief="flat", cursor="hand2", activebackground=HOVER_COLOUR
                            )
         
         button.pack(anchor="center")
         add_button_hover(button)
 
-
-def show_completed():
+def show_completed(completed_scrollable_frame, db):
+    """clears completed orders page and fills it with finished orders. """
 
     for widget in completed_scrollable_frame.winfo_children():
         widget.destroy()
 
-    results = get_completed_orders()
-
-    
+    results = get_completed_orders(db)
 
     for row in results:
             label = tk.Label(completed_scrollable_frame, text=f"Order #{row[0]:04d} | {row[2]} | {'Delivery' if row[3] else 'Pickup'} | Total: £{row[5]}", bg=BG_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY)
             label.pack(anchor="w")
 
-####################################################################
-window = tk.Tk()
-window.title("Restaurant Manager Alpha")
-window.geometry("1920x1080")
-window.minsize(1920, 1080)
-window.maxsize(1920, 1080)
-window.state("zoomed")
-####################################################################
+def main(): 
+    """Entry point of the program"""
 
-BG_COLOUR = "#1E1E1E"
-ROW_COLOUR = "#2D2D2D"
-HOVER_COLOUR = "#3A3A3A"
-FONT_BODY = ("Roboto", 12)
-FONT_HEADING = ("Consolas", 20, "bold")
-TEXT_COLOUR = "#D8D8C0"
-ACCENT_COLOUR = "#C8A24A"
-COLUMN_WIDTHS = [8, 22, 14, 12, 18, 10]
-db = RestaurantDatabase()
+    window = tk.Tk()
+    window.title("Restaurant Manager Alpha")
+    window.geometry(STARTING_SIZE)
+    window.minsize(MIN_WIDTH, MIN_HEIGHT)
+    window.maxsize(MAX_WIDTH, MAX_HEIGHT)
+    window.state("zoomed")
 
-style = ttk.Style()
-style.theme_use("default") #REQUIRED FOR COLOUR CUSTOMISATION
-style.configure("TNotebook.Tab",
-                background= ROW_COLOUR,
-                foreground=TEXT_COLOUR,
-                padding=[10, 5]
-)
-style.map("TNotebook.Tab",
-          background=[("selected", HOVER_COLOUR)])
+    db = RestaurantDatabase() # main database
 
-####################################################################
+    style = ttk.Style()
+    style.theme_use("default") # REQUIRED FOR COLOUR CUSTOMISATION
 
-title = tk.Label(text="Restaurant Manager ALPHA", font=FONT_HEADING, bg=BG_COLOUR, fg=TEXT_COLOUR)
-title.pack()
+    # setting style for the notebook tabs at top of screen
+    style.configure("TNotebook.Tab",
+                    background = ROW_COLOUR,
+                    foreground = TEXT_COLOUR,
+                    padding = TAB_PADDING 
+    )
+    style.map("TNotebook.Tab",
+            background = [("selected", HOVER_COLOUR)])
 
-tabs = ttk.Notebook(window)
-tabs.pack(fill="both", expand=True)
+    # creates page title at top of screen
+    title = tk.Label(text="Restaurant Manager ALPHA", font=FONT_HEADING, bg=BG_COLOUR, fg=TEXT_COLOUR)
+    title.pack()
 
-####################################################################
+    # creates main notebook+tabs 
+    main_notebook = ttk.Notebook(window)
+    main_notebook.pack(fill="both", expand=True)
 
-menu_tab = tk.Frame(tabs)
+    menu_page = tk.Frame(main_notebook)
+    customers_page = tk.Frame(main_notebook)
+    orders_page = tk.Frame(main_notebook)
+    completed_page = tk.Frame(main_notebook)
 
-customers_tab = tk.Frame(tabs)
+    main_notebook.add(menu_page, text="MENU")
+    main_notebook.add(customers_page, text="CUSTOMERS")
+    main_notebook.add(orders_page, text="ORDERS")
+    main_notebook.add(completed_page, text="COMPLETED")
 
-orders_tab = tk.Frame(tabs)
+    # creates menu page
+    menu_canvas = tk.Canvas(menu_page)
+    menu_scrollbar = tk.Scrollbar(menu_page, width=SCROLLBAR_WIDTH_PX, command=menu_canvas.yview)
+    menu_canvas.configure(yscrollcommand=menu_scrollbar.set, bg=BG_COLOUR)
 
-completed_tab = tk.Frame(tabs)
+    menu_scrollable_frame = tk.Frame(menu_canvas, bg=BG_COLOUR)
+    menu_canvas.create_window((0, 0), window=menu_scrollable_frame, anchor="nw")
+    menu_page.configure(bg=BG_COLOUR)
 
-tabs.add(menu_tab, text="MENU")
-tabs.add(customers_tab, text="CUSTOMERS")
-tabs.add(orders_tab, text="ORDERS")
-tabs.add(completed_tab, text="COMPLETED ORDERS")
+    menu_scrollable_frame.bind("<Configure>", lambda e: menu_canvas.configure(
+        scrollregion=menu_canvas.bbox("all")
+    ))
 
-####################################################################
+    menu_scrollbar.pack(side="right", fill="y")
+    menu_canvas.pack(side="left", fill="both", expand = True)
 
-menu_canvas = tk.Canvas(menu_tab)
-menu_scrollbar = tk.Scrollbar(menu_tab, width=20, command=menu_canvas.yview)
-menu_canvas.configure(yscrollcommand=menu_scrollbar.set, bg=BG_COLOUR)
+    # creates customers page
+    customers_canvas = tk.Canvas(customers_page)
+    customers_scrollbar = tk.Scrollbar(customers_page, width=SCROLLBAR_WIDTH_PX, command=customers_canvas.yview)
+    customers_canvas.configure(yscrollcommand=customers_scrollbar.set, bg=BG_COLOUR)
 
-menu_scrollable_frame = tk.Frame(menu_canvas, bg=BG_COLOUR)
-menu_canvas.create_window((0, 0), window=menu_scrollable_frame, anchor="nw")
-menu_tab.configure(bg=BG_COLOUR)
+    customers_scrollable_frame = tk.Frame(customers_canvas, bg=BG_COLOUR)
+    customers_canvas.create_window((0, 0), window=customers_scrollable_frame, anchor="nw")
+    customers_page.configure(bg=BG_COLOUR)
 
-menu_scrollable_frame.bind("<Configure>", lambda e: menu_canvas.configure(
-    scrollregion=menu_canvas.bbox("all")
-))
+    customers_scrollable_frame.bind("<Configure>", lambda e: customers_canvas.configure(
+        scrollregion=customers_canvas.bbox("all")
+    ))
 
-menu_scrollbar.pack(side="right", fill="y")
-menu_canvas.pack(side="left", fill="both", expand = True)
+    customers_scrollbar.pack(side="right", fill="y")
+    customers_canvas.pack(side="left", fill="both", expand = True)
 
+    # creates orders page
+    orders_canvas = tk.Canvas(orders_page)
+    orders_scrollbar = tk.Scrollbar(orders_page, width=SCROLLBAR_WIDTH_PX, command=orders_canvas.yview)
+    orders_canvas.configure(yscrollcommand=orders_scrollbar.set, bg=BG_COLOUR)
 
-customers_canvas = tk.Canvas(customers_tab)
-customers_scrollbar = tk.Scrollbar(customers_tab, width=20, command=customers_canvas.yview)
-customers_canvas.configure(yscrollcommand=customers_scrollbar.set, bg=BG_COLOUR)
+    orders_scrollable_frame = tk.Frame(orders_canvas, bg=BG_COLOUR)
+    orders_canvas.create_window((0, 0), window=orders_scrollable_frame, anchor="nw")
+    orders_page.configure(bg=BG_COLOUR)
 
-customers_scrollable_frame = tk.Frame(customers_canvas, bg=BG_COLOUR)
-customers_canvas.create_window((0, 0), window=customers_scrollable_frame, anchor="nw")
-customers_tab.configure(bg=BG_COLOUR)
+    new_order_button = tk.Button(orders_page, command=lambda: open_new_order_form(orders_scrollable_frame, db),
+                                 text="+ New order", bg=HOVER_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY, relief="flat", cursor="hand2") 
+    new_order_button.pack(side="top", anchor="w", padx=ORDER_PADDING_X, pady=ORDER_PADDING_Y)
+    add_button_hover(new_order_button)
 
-customers_scrollable_frame.bind("<Configure>", lambda e: customers_canvas.configure(
-    scrollregion=customers_canvas.bbox("all")
-))
+    orders_scrollable_frame.bind("<Configure>", lambda e: orders_canvas.configure(
+        scrollregion=orders_canvas.bbox("all")
+    ))
 
-customers_scrollbar.pack(side="right", fill="y")
-customers_canvas.pack(side="left", fill="both", expand = True)
+    orders_scrollbar.pack(side="right", fill="y")
+    orders_canvas.pack(side="left", fill="both", expand = True)
 
+    # creates column headers for orders page 
+    HEADERS = ["ORDER", "CUSTOMER", "DATE", "TYPE", "STATUS", "TOTAL"] 
 
-orders_canvas = tk.Canvas(orders_tab)
-orders_scrollbar = tk.Scrollbar(orders_tab, width=20, command=orders_canvas.yview)
-orders_canvas.configure(yscrollcommand=orders_scrollbar.set, bg=BG_COLOUR)
+    header_frame = tk.Frame(orders_page, bg=BG_COLOUR)
+    header_frame.pack(side="top", fill="x", padx=COLUMN_PADDING)
 
-orders_scrollable_frame = tk.Frame(orders_canvas, bg=BG_COLOUR)
-orders_canvas.create_window((0, 0), window=orders_scrollable_frame, anchor="nw")
-orders_tab.configure(bg=BG_COLOUR)
+    for column, name in enumerate(HEADERS):
+        header_cell = tk.Label(header_frame, text=name, bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY, anchor="w", padx=COLUMN_PADDING, width=COLUMN_WIDTHS[column])
+        header_cell.grid(row=0, column=column, sticky="w")
 
-new_order_button = tk.Button(orders_tab, text="+ New order", command=open_new_order_form, bg=HOVER_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY, relief="flat", cursor="hand2",)
-new_order_button.pack(side="top", anchor="w", padx=10, pady=10)
-add_button_hover(new_order_button)
+    # creates completed orders page
+    completed_canvas = tk.Canvas(completed_page)
+    completed_scrollbar = tk.Scrollbar(completed_page, width=SCROLLBAR_WIDTH_PX, command=completed_canvas.yview)
+    completed_canvas.configure(yscrollcommand=completed_scrollbar.set, bg=BG_COLOUR)
 
-HEADERS = ["ORDER", "CUSTOMER", "DATE", "TYPE", "STATUS", "TOTAL"]
+    completed_scrollable_frame = tk.Frame(completed_canvas, bg=BG_COLOUR)
+    completed_canvas.create_window((0, 0), window=completed_scrollable_frame, anchor="nw")
+    completed_page.configure(bg=BG_COLOUR)
 
-header_frame = tk.Frame(orders_tab, bg=BG_COLOUR)
-header_frame.pack(side="top", fill="x", padx=10)
+    completed_scrollable_frame.bind("<Configure>", lambda e: completed_canvas.configure(
+        scrollregion=completed_canvas.bbox("all")
+    ))
 
-for column, name in enumerate(HEADERS):
-    header_cell = tk.Label(header_frame, text=name, bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY, anchor="w", padx=10, width=COLUMN_WIDTHS[column])
-    header_cell.grid(row=0, column=column, sticky="w")
+    completed_scrollbar.pack(side="right", fill="y")
+    completed_canvas.pack(side="left", fill="both", expand = True)
 
-orders_scrollable_frame.bind("<Configure>", lambda e: orders_canvas.configure(
-    scrollregion=orders_canvas.bbox("all")
-))
+    def on_tab_change(event: Event) -> None: # this function finds the number of the currently opened tab, and runs its matching function from TAB_ACTIONS
+            
+        TAB_ACTIONS = {
+            0: show_menu,
+            1: show_customers,
+            2: show_orders,
+            3: show_completed
+            }
 
+        TAB_FRAMES = {
+            0: menu_scrollable_frame,
+            1: customers_scrollable_frame,
+            2: orders_scrollable_frame,
+            3: completed_scrollable_frame
+        }
+        
+        selected = main_notebook.index(main_notebook.select())
 
-orders_scrollbar.pack(side="right", fill="y")
-orders_canvas.pack(side="left", fill="both", expand = True)
+        choose_tab = TAB_ACTIONS[selected]
+        choose_frame = TAB_FRAMES[selected]
+        choose_tab(choose_frame, db) # runs the currently selected tab's show_ function 
+        
+    def close_app():
+        db.close()
+        window.destroy()
+        
+    main_notebook.bind("<<NotebookTabChanged>>", on_tab_change)
 
-##########################################################################################
+    window.report_callback_exception = error_message
+    window.protocol("WM_DELETE_WINDOW", close_app)
+    window.mainloop()
 
-completed_canvas = tk.Canvas(completed_tab)
-completed_scrollbar = tk.Scrollbar(completed_tab, width=20, command=completed_canvas.yview)
-completed_canvas.configure(yscrollcommand=completed_scrollbar.set, bg=BG_COLOUR)
-
-completed_scrollable_frame = tk.Frame(completed_canvas, bg=BG_COLOUR)
-completed_canvas.create_window((0, 0), window=completed_scrollable_frame, anchor="nw")
-completed_tab.configure(bg=BG_COLOUR)
-
-completed_scrollable_frame.bind("<Configure>", lambda e: completed_canvas.configure(
-    scrollregion=completed_canvas.bbox("all")
-))
-
-completed_scrollbar.pack(side="right", fill="y")
-completed_canvas.pack(side="left", fill="both", expand = True)
-
-####################################################################
-
-tab_actions = {
-    0: show_menu,
-    1: show_customers,
-    2: show_orders,
-    3: show_completed
-}
-
-def on_tab_change(event):
-    selected = tabs.index(tabs.select())
-    tab_actions[selected]()
-
-tabs.bind("<<NotebookTabChanged>>", on_tab_change)
-
-
-window.report_callback_exception = error_message
-window.protocol("WM_DELETE_WINDOW", close_app)
-window.mainloop()
+if __name__ == "__main__":
+    main()

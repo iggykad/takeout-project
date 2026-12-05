@@ -1,0 +1,15 @@
+INSERT INTO orders (order_id, customer_id, order_date, is_delivery) VALUES (8, 10, '2026-11-10', False);
+INSERT INTO orders (order_id, customer_id, order_date, is_delivery) VALUES (9, 10, '2026-11-10', False);
+INSERT INTO orders (order_id, customer_id, order_date, is_delivery) VALUES (10, 8, '2026-11-18', True);
+INSERT INTO orders (order_id, customer_id, order_date, is_delivery) VALUES (11, 11, '2026-11-11', True);
+INSERT INTO orders (order_id, customer_id, order_date, is_delivery) VALUES (12, 11, '2026-11-11', False);
+INSERT INTO orders (order_id, customer_id, order_date, is_delivery) VALUES (13, 11, '2026-10-21', True);
+INSERT INTO orders (order_id, customer_id, order_date, is_delivery) VALUES (14, 10, '2026-11-17', True);
+INSERT INTO orders (order_id, customer_id, order_date, is_delivery) VALUES (15, 11, '2026-11-13', False);
+INSERT INTO orders (order_id, customer_id, order_date, is_delivery) VALUES (16, 7, '2026-11-02', True);
+INSERT INTO orders (order_id, customer_id, order_date, is_delivery) VALUES (17, 8, '2026-11-09', False);
+INSERT INTO orders (order_id, customer_id, order_date, is_delivery) VALUES (18, 11, '2026-11-17', True);
+INSERT INTO orders (order_id, customer_id, order_date, is_delivery) VALUES (19, 9, '2026-11-17', True);
+INSERT INTO orders (order_id, customer_id, order_date, is_delivery) VALUES (20, 7, '2026-10-25', True);
+INSERT INTO orders (order_id, customer_id, order_date, is_delivery) VALUES (21, 8, '2026-11-15', False);
+INSERT INTO orders (order_id, customer_id, order_date, is_delivery) VALUES (22, 10, '2026-10-22', True);
