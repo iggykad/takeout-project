@@ -25,13 +25,13 @@ def look_up_customer(phone_box: tk.Entry, result_label: tk.Label, found_customer
 def open_new_order_form(orders_scrollable_frame: tk.Frame, db: RestaurantDatabase) -> None:
     """Opens a separate window to create a new order"""
 
-    found_customer = {}
+    found_customer: dict[str, int] = {}
     
     form = tk.Toplevel(orders_scrollable_frame)
     form.title("New order")
     form.config(bg=BG_COLOUR)
     form.geometry(FORM_SIZE)
-    tk.Label(form, text="NEW ORDER", bg=BG_COLOUR, fg=TEXT_COLOUR, font=FONT_HEADING).pack(pady=(FORM_HEADING_PADDING))
+    tk.Label(form, text="NEW ORDER", bg=BG_COLOUR, fg=TEXT_COLOUR, font=FONT_HEADING).pack(pady=FORM_HEADING_PADDING)
 
     tk.Label(form, text="TEL. NO", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=FORM_LABEL_PADDING, anchor="w")
     phone_box = tk.Entry(form, font=FONT_BODY, bg=ROW_COLOUR, fg=TEXT_COLOUR, insertbackground=TEXT_COLOUR, relief="flat")

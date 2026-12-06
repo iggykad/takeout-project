@@ -7,7 +7,8 @@ def set_row_colour(frame: tk.Frame, colour: str) -> None:
 
     frame.config(bg=colour)
     for child in frame.winfo_children():
-        child.config(bg=colour)
+        if isinstance(child, tk.Label): # checks whether the child is a tk.Label, e.g ttk widgets don't have a bg option
+            child.config(bg=colour)
 
 def toggle_details(frame: tk.Frame, details: tk.Frame) -> None:
     """Opens detail panel if closed, closes it if it's open. Animation using grow_details and shrink_details"""

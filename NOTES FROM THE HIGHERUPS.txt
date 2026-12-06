@@ -2,7 +2,7 @@ ADD COMMENTS!ADD COMMENTS!ADD COMMENTS!ADD COMMENTS!ADD COMMENTS!ADD COMMENTS!AD
 
 make config file containing all constant variables
 	
-	un magic my numbers (demystify them. if they are not 0, 1 or -1 then make it a constant)
+	un magic my numbers (demystify them. if they are not 0, 1 or -1 then make it a constant) 
 
 TYPE HINTS: know the data type of anything being sent/returned from a function
 
@@ -11,3 +11,7 @@ create custom datatypes for new ones that don't exist
 split file into multiple files
 	similar looking functions should go together in a separate file from main.py (e.g. fetchall, fetchone in 1 file)
 
+
+``` py
+ 
+```

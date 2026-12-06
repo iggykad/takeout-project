@@ -1,4 +1,4 @@
-"""All constants for the app (colours, fonts, sizes, spacing) and database settings loaded from .env."""
+"""Global constants (colours, fonts, sizes, spacing) and database settings loaded from .env."""
 from dotenv import load_dotenv
 import os 
 
@@ -9,10 +9,7 @@ DB_NAME = os.getenv("DB_NAME")
 DB_USER = os.getenv("DB_USER")
 DB_PASSWORD = os.getenv("DB_PASSWORD")
 DB_HOST = os.getenv("DB_HOST")
-DB_PORT = int(os.getenv("DB_PORT"))
-
-
-# global constants 
+DB_PORT = int(os.getenv("DB_PORT", 5432))
 
 # STARTING DIMENSIONS IN PX
 STARTING_SIZE = "1920x1080"
@@ -39,12 +36,12 @@ SCROLLBAR_WIDTH_PX = 20
 ORDER_ROW_SPACING_X = 10
 ORDER_ROW_SPACING_Y = 4
 
-FORM_HEADING_PADDING = [15, 5]
-FORM_LABEL_PADDING = [10, 0]
+FORM_HEADING_PADDING = (15, 5)
+FORM_LABEL_PADDING = (10, 0)
 FORM_FIELD_PADDING = 5
 FORM_BUTTON_PADDING = 10
 COLUMN_PADDING = 10
-TAB_PADDING = [10, 5] # horizontal and vertical padding inside each tab
+TAB_PADDING = (10, 5) # horizontal and vertical padding inside each tab
 ORDER_PADDING_X = 10
 ORDER_PADDING_Y = 10
 DETAILS_PADDING = 10

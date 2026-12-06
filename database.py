@@ -104,6 +104,8 @@ def insert_order(customer_id: int, is_delivery: bool, db: RestaurantDatabase) ->
         """INSERT INTO orders (order_id, customer_id, order_date, is_delivery)
         VALUES ((SELECT MAX(order_id) + 1 FROM orders), %s, CURRENT_DATE, %s) RETURNING order_id""",
         (customer_id, is_delivery))
+    if row is None:
+        raise RuntimeError("Insert couldn't return an id")
     return row[0]
 
 def insert_customer(name: str, tel_no: str, db: RestaurantDatabase) -> int:
@@ -111,6 +113,8 @@ def insert_customer(name: str, tel_no: str, db: RestaurantDatabase) -> int:
     row = db.fetch_one(
         "INSERT INTO customers (customer_name, tel_no) VALUES (%s, %s) RETURNING customer_id",
         (name, tel_no))
+    if row is None:
+            raise RuntimeError("Insert couldn't return an id")
     return row[0]
 
 def item_save(order_id: int, item_id: int, quantity: int, db: RestaurantDatabase) -> None:
