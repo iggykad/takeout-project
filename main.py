@@ -2,11 +2,9 @@ import tkinter as tk
 from order_states import allowed
 from config import *
 from datetime import date
-from tabs import Tab
 from tkinter import Event, messagebox, ttk
 from RestaurantDatabase import RestaurantDatabase, Any
 from types import TracebackType
-
 
 
 def get_menu_items(db: RestaurantDatabase) -> list[tuple[Any, ...]]:
