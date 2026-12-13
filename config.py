@@ -1,36 +1,47 @@
+"""Global constants (colours, fonts, sizes, spacing) and database settings loaded from .env."""
 from dotenv import load_dotenv
 import os 
 
 load_dotenv()
 
+#DATABASE CREDENTIALS
 DB_NAME = os.getenv("DB_NAME")
 DB_USER = os.getenv("DB_USER")
 DB_PASSWORD = os.getenv("DB_PASSWORD")
 DB_HOST = os.getenv("DB_HOST")
-DB_PORT = int(os.getenv("DB_PORT"))
+DB_PORT = int(os.getenv("DB_PORT", 5432))
 
-#global constants 
-
-"""starting dimensions in pixels"""
+# STARTING DIMENSIONS IN PX
 STARTING_SIZE = "1920x1080"
 MIN_WIDTH = 1920
 MAX_WIDTH = 1920
 MIN_HEIGHT = 1080
 MAX_HEIGHT = 1080
+FORM_SIZE = "400x560"
 
+# COLOURS
+BG_COLOUR = "#1E1E1E" # background colour of pages and windows
+ROW_COLOUR = "#2D2D2D" # order row colour, input box colour from new order form
+HOVER_COLOUR = "#3A3A3A" # hover, button, details panel colour
+TEXT_COLOUR = "#D8D8C0" # normal text
+ACCENT_COLOUR = "#C8A24A" # column headers, form labels, certain hover colours
 
-#TODO label variables
-BG_COLOUR = "#1E1E1E" 
-ROW_COLOUR = "#2D2D2D"
-HOVER_COLOUR = "#3A3A3A"
-TEXT_COLOUR = "#D8D8C0" 
-ACCENT_COLOUR = "#C8A24A"
+# FONTS
 FONT_BODY = ("Roboto", 12)
 FONT_HEADING = ("Consolas", 20, "bold")
-COLUMN_WIDTHS = [8, 22, 14, 12, 18, 10]
-COLUMN_PADDING = 10
+
+# LAYOUT AND SPACING
+COLUMN_WIDTHS = [8, 22, 14, 12, 18, 10] # order number, customer, date, type, status, total (in characters)
 SCROLLBAR_WIDTH_PX = 20
-TAB_PADDING = [10, 5]
+ORDER_ROW_SPACING_X = 10
+ORDER_ROW_SPACING_Y = 4
+
+FORM_HEADING_PADDING = (15, 5)
+FORM_LABEL_PADDING = (10, 0)
+FORM_FIELD_PADDING = 5
+FORM_BUTTON_PADDING = 10
+COLUMN_PADDING = 10
+TAB_PADDING = (10, 5) # horizontal and vertical padding inside each tab
 ORDER_PADDING_X = 10
 ORDER_PADDING_Y = 10
 ANIMATION_STEP = 30
