@@ -1,5 +1,4 @@
 import tkinter as tk
-from order_states import allowed
 from config import *
 from datetime import date
 from tkinter import Event, messagebox, ttk
