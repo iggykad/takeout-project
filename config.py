@@ -33,4 +33,5 @@ SCROLLBAR_WIDTH_PX = 20
 TAB_PADDING = [10, 5]
 ORDER_PADDING_X = 10
 ORDER_PADDING_Y = 10
-ANIMATION_STEP = 30 #frame speed for order rows
+ANIMATION_STEP = 30
+ROW_HEIGHT_OPEN = 90 #frame speed for order rows
