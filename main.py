@@ -4,6 +4,7 @@ from datetime import date
 from tkinter import Event, messagebox, ttk
 from RestaurantDatabase import RestaurantDatabase, Any
 from types import TracebackType
+from order_states import allowed
 
 
 def get_menu_items(db: RestaurantDatabase) -> list[tuple[Any, ...]]:
