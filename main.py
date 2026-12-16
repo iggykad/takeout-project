@@ -2,22 +2,14 @@ import tkinter as tk
 from config import *
 from datetime import date
 from tkinter import Event, messagebox, ttk
-from RestaurantDatabase import RestaurantDatabase, Any
+from RestaurantDatabase import RestaurantDatabase, Any, get_menu_items
 from types import TracebackType
 from order_states import allowed
-
-
-def get_menu_items(db: RestaurantDatabase) -> list[tuple[Any, ...]]:
-    """returns the data from menu_items table"""
-    return db.fetch_all("SELECT * FROM menu_items")
+from order_form import add_button_hover, OrderForm
 
 def get_customers(db: RestaurantDatabase) -> list[tuple[Any, ...]]:
     """returns the data from customers table"""
     return db.fetch_all("SELECT * FROM customers")
-
-def find_customer(tel_no: str, db: RestaurantDatabase) -> tuple | None:
-    """returns a customer's values based on a telephone number"""
-    return db.fetch_one("SELECT customer_id, customer_name FROM customers WHERE tel_no = %s", (tel_no,))
 
 def get_active_orders(db: RestaurantDatabase) -> list[tuple[Any, ...]]:
     """returns the active_orders from the database"""
@@ -49,25 +41,6 @@ def get_completed_orders(db: RestaurantDatabase) -> list[tuple[Any, ...]]:
                     WHERE orders.status IN ('delivered', 'picked_up')
                     ORDER BY orders.order_id
                     """)
-
-def insert_order(customer_id: int, is_delivery: bool, db: RestaurantDatabase) -> int:
-    """adds a new order into a database with customer_id and delivery type"""
-    row = db.fetch_one(
-        """INSERT INTO orders (order_id, customer_id, order_date, is_delivery)
-        VALUES ((SELECT MAX(order_id) + 1 FROM orders), %s, CURRENT_DATE, %s) RETURNING order_id""",
-        (customer_id, is_delivery))
-    return row[0]
-
-def insert_customer(name: str, tel_no: str, db: RestaurantDatabase) -> int:
-    """adds a new customer with name and telephone number"""
-    row = db.fetch_one(
-        "INSERT INTO customers (customer_name, tel_no) VALUES (%s, %s) RETURNING customer_id",
-        (name, tel_no))
-    return row[0] # makes the typehint an int
-
-def item_save(order_id: int, item_id: int, quantity: int, db: RestaurantDatabase) -> None:
-    """inserts items chosen during new order creation into order_items table"""
-    db.execute("INSERT INTO order_items (order_id, item_id, quantity) VALUES (%s, %s, %s)", (order_id, item_id, quantity))
 
 def update_order_status(order_id: int, new_status: str, db: RestaurantDatabase) -> None:
     """function to progress an order status"""
@@ -153,108 +126,6 @@ def shrink_details(details: tk.Frame, height: int) -> None:
         details.after(10, lambda: shrink_details(details, height - ANIMATION_STEP))
     else:
         details.pack_forget()
-
-def add_button_hover(button: tk.Button) -> None:
-    """changes button colour upon hover, changes back when not hovering"""
-    button.bind("<Enter>", lambda event: button.config(bg=ACCENT_COLOUR))
-    button.bind("<Leave>", lambda event: button.config(bg=HOVER_COLOUR))
-
-def look_up_customer(phone_box: tk.Entry, result_label: tk.Label, found_customer: dict[str, int], name_area: tk.Frame, db: RestaurantDatabase) -> None:
-    """searches for a customer by tel_no"""
-
-    tel_no = phone_box.get()
-    found = find_customer(tel_no, db)
-    if found: # if found, name is shown and new customer namebox is hidden
-        result_label.config(text=found[1])
-        found_customer["id"] = found[0]
-        name_area.pack_forget()
-    else: # if not found, "New customer" and a namebox are shown. 
-        result_label.config(text="New customer")
-        found_customer.clear()
-        name_area.pack(anchor="w", after=result_label)
-
-def open_new_order_form(orders_scrollable_frame: tk.Frame, db: RestaurantDatabase) -> None:
-    """Opens a separate window to create a new order"""
-
-    found_customer: dict[str, int] = {}
-    
-    form = tk.Toplevel(orders_scrollable_frame)
-    form.title("New order")
-    form.config(bg=BG_COLOUR)
-    form.geometry("400x560")
-    tk.Label(form, text="NEW ORDER", bg=BG_COLOUR, fg=TEXT_COLOUR, font=FONT_HEADING).pack(pady=(15, 5))
-
-    tk.Label(form, text="TEL. NO", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=(10, 0), anchor="w")
-    phone_box = tk.Entry(form, font=FONT_BODY, bg=ROW_COLOUR, fg=TEXT_COLOUR, insertbackground=TEXT_COLOUR, relief="flat")
-    phone_box.pack(pady=5)
-
-    find_button = tk.Button(form, text="Find",
-      command=lambda: look_up_customer(phone_box, result_label, found_customer, name_area, db),
-      bg=HOVER_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY, relief="flat",
-      cursor="hand2", activebackground=HOVER_COLOUR)
-    find_button.pack(pady=5, anchor="w")
-    add_button_hover(find_button)
-
-    result_label = tk.Label(form, text="", bg=BG_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY)
-    result_label.pack()
-
-    name_area = tk.Frame(form, bg=BG_COLOUR)
-    tk.Label(name_area, text="NAME (NEW CUSTOMERS)", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=(10, 0), anchor="w")
-    name_box = tk.Entry(name_area, font=FONT_BODY, bg=ROW_COLOUR, fg=TEXT_COLOUR, insertbackground=TEXT_COLOUR, relief="flat")
-    name_box.pack(pady=5)
-
-    delivery_choice = tk.BooleanVar(value=True)
-    tk.Label(form, text="TYPE", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=(10, 0), anchor="w")
-    tk.Radiobutton(form, text="Delivery", variable=delivery_choice, value=True, bg=BG_COLOUR, fg=TEXT_COLOUR, selectcolor=ROW_COLOUR, font=FONT_BODY).pack(anchor="w")
-    tk.Radiobutton(form, text="Pickup", variable=delivery_choice, value=False, bg=BG_COLOUR, fg=TEXT_COLOUR, selectcolor=ROW_COLOUR, font=FONT_BODY).pack(anchor="w")
-
-    menu = get_menu_items(db)
-    dish_names = [row[1] for row in menu]
-    tk.Label(form, text="DISH", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=(10, 0), anchor="w")
-    dish_picker = ttk.Combobox(form, values=dish_names, state="readonly")
-    dish_picker.pack(pady=5, anchor="w")
-
-    tk.Label(form, text="QUANTITY", bg=BG_COLOUR, fg=ACCENT_COLOUR, font=FONT_BODY).pack(pady=(10, 0), anchor="w")
-    quantity_box = tk.Spinbox(form, from_=1, to=10, width=5)
-    quantity_box.pack(pady=5, anchor="w")
-
-    create_button = tk.Button(form, text="Create order",
-          command=lambda: create_order(delivery_choice, form, dish_picker, quantity_box, menu, found_customer, name_box, phone_box, orders_scrollable_frame, db),
-          bg=HOVER_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY, relief="flat",
-          cursor="hand2", activebackground=HOVER_COLOUR)
-    create_button.pack(pady=10, anchor="w")
-    add_button_hover(create_button)
-
-def create_order(delivery_choice: tk.BooleanVar, form: tk.Toplevel, dish_picker: ttk.Combobox, quantity_box: tk.Spinbox, menu: list[tuple[Any, ...]], found_customer: dict[str, int], name_box: tk.Entry, phone_box: tk.Entry, orders_scrollable_frame: tk.Frame, db: RestaurantDatabase) -> None:
-    """Uses found customer (or saves a new one), saves order and chosen dish, refreshes the page and closes the form."""
-
-    if not found_customer:
-        tel_no = phone_box.get().strip()
-        existing = find_customer(tel_no, db)
-        if existing:
-            found_customer["id"] = existing[0]
-        else:
-            name = name_box.get().strip()
-            if name == "":
-                messagebox.showwarning("No customer", "Find a customer by phone number first.")
-                return
-            found_customer["id"] = insert_customer(name, tel_no, db)
-
-    customer_id = found_customer["id"]
-
-    new_id = insert_order(customer_id, delivery_choice.get(), db)
-
-    dish_position = dish_picker.current()
-    quantity = int(quantity_box.get())
-
-    if dish_position != -1:
-        dish_id = menu[dish_position][0]
-        item_save(new_id, dish_id, quantity, db)
-
-    show_orders(orders_scrollable_frame, db)
-    form.destroy()
-
-    messagebox.showinfo("Order created", f"Order #{new_id:04d} created")
 
 class Order:
     """data type for orders pulled from the database"""
@@ -354,8 +225,6 @@ def close_app(db: RestaurantDatabase, window: tk.Tk) -> None:
     db.close()
     window.destroy()
 
-
-
 def main() -> None: 
     """Entry point of the program"""
 
@@ -367,6 +236,19 @@ def main() -> None:
     window.state("zoomed")
 
     db = RestaurantDatabase() # main database
+
+    def on_wheel(event, canvas):
+
+        if event.num == 4:       
+            step = -1
+
+        elif event.num == 5:
+            step = 1
+
+        else:   
+            step = -1 if event.delta > 0 else 1
+
+        canvas.yview_scroll(step, "units")
 
     style = ttk.Style()
     style.theme_use("default") # REQUIRED FOR COLOUR CUSTOMISATION
@@ -406,6 +288,8 @@ def main() -> None:
     menu_scrollable_frame = tk.Frame(menu_canvas, bg=BG_COLOUR)
     menu_canvas.create_window((0, 0), window=menu_scrollable_frame, anchor="nw")
     menu_page.configure(bg=BG_COLOUR)
+    
+    menu_scrollable_frame.bind("<MouseWheel>", on_wheel)
 
     menu_scrollable_frame.bind("<Configure>", lambda e: menu_canvas.configure(
         scrollregion=menu_canvas.bbox("all")
@@ -423,6 +307,8 @@ def main() -> None:
     customers_canvas.create_window((0, 0), window=customers_scrollable_frame, anchor="nw")
     customers_page.configure(bg=BG_COLOUR)
 
+    customers_scrollable_frame.bind("<MouseWheel>", on_wheel)
+
     customers_scrollable_frame.bind("<Configure>", lambda e: customers_canvas.configure(
         scrollregion=customers_canvas.bbox("all")
     ))
@@ -439,7 +325,12 @@ def main() -> None:
     orders_canvas.create_window((0, 0), window=orders_scrollable_frame, anchor="nw")
     orders_page.configure(bg=BG_COLOUR)
 
-    new_order_button = tk.Button(orders_page, command=lambda: open_new_order_form(orders_scrollable_frame, db),
+    def refresh_orders() -> None:
+        show_orders(orders_scrollable_frame, db)
+    
+    orders_scrollable_frame.bind("<MouseWheel>", on_wheel)
+
+    new_order_button = tk.Button(orders_page, command=lambda: OrderForm(orders_scrollable_frame, db, refresh_orders),
                                  text="+ New order", bg=HOVER_COLOUR, fg=TEXT_COLOUR, font=FONT_BODY, relief="flat", cursor="hand2") 
     new_order_button.pack(side="top", anchor="w", padx=ORDER_PADDING_X, pady=ORDER_PADDING_Y)
     add_button_hover(new_order_button)
@@ -468,6 +359,8 @@ def main() -> None:
     completed_scrollable_frame = tk.Frame(completed_canvas, bg=BG_COLOUR)
     completed_canvas.create_window((0, 0), window=completed_scrollable_frame, anchor="nw")
     completed_page.configure(bg=BG_COLOUR)
+
+    completed_scrollable_frame.bind("<MouseWheel>", on_wheel)
 
     completed_scrollable_frame.bind("<Configure>", lambda e: completed_canvas.configure(
         scrollregion=completed_canvas.bbox("all")

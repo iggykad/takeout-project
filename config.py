@@ -17,7 +17,8 @@ MIN_WIDTH = 1920
 MAX_WIDTH = 1920
 MIN_HEIGHT = 1080
 MAX_HEIGHT = 1080
-FORM_SIZE = "400x560"
+FORM_SIZE = "400x560" # this is the size of the new order window that pops up
+QUANTITY_BOX_WIDTH = 5
 
 # COLOURS
 BG_COLOUR = "#1E1E1E" # background colour of pages and windows
@@ -46,3 +47,6 @@ ORDER_PADDING_X = 10
 ORDER_PADDING_Y = 10
 ANIMATION_STEP = 30
 ROW_HEIGHT_OPEN = 90 #frame speed for order rows
+
+# SPINBOX SETTINGS
+MAX_QUANTITY = 10

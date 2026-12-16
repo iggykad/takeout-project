@@ -1,0 +1,6 @@
+show_ functions called when swapping between tabs 
+add typehints 
+
+find which tab is selected
+get that tab's frame from tab_frames
+run that tab's show_ function with the frame and db
